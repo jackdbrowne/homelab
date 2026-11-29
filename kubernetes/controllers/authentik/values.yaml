@@ -12,6 +12,10 @@ global:
           key: password
 
 server:
+  # Work around stacked AppArmor signal denials until the runtime profile is fixed.
+  securityContext:
+    appArmorProfile:
+      type: Unconfined
   replicas: 1
   resources:
     requests:
