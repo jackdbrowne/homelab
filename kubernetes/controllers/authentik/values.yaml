@@ -29,6 +29,10 @@ server:
       memory: 1Gi
 
 worker:
+  # Work around stacked AppArmor signal denials until the runtime profile is fixed.
+  securityContext:
+    appArmorProfile:
+      type: Unconfined
   envFrom:
     - secretRef:
         name: sso-client-credentials
