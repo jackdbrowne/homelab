@@ -34,6 +34,11 @@ postgresql:
   auth:
     existingSecret: authentik-credentials
   primary:
+    # Work around stacked AppArmor signal denials on Ubuntu 26.04/containerd.
+    # Remove once the node runtime provides a corrected AppArmor profile.
+    containerSecurityContext:
+      appArmorProfile:
+        type: Unconfined
     persistence:
       enabled: true
       storageClass: longhorn
