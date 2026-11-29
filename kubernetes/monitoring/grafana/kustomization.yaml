@@ -6,6 +6,7 @@ resources:
   - namespace.yaml
   - http-route.yaml
   - grafana-credentials-secret.yaml
+  - oidc-secret.yaml
 
 helmCharts:
   - name: grafana

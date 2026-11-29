@@ -36,6 +36,9 @@ servers:
         configBlock: |-
           lameduck 10s
       - name: ready
+      # Keep OIDC issuer traffic inside the cluster while preserving its TLS hostname.
+      - name: rewrite
+        parameters: name exact auth.brwn.network traefik.traefik.svc.cluster.local
       - name: kubernetes
         parameters: cluster.local in-addr.arpa ip6.arpa
         configBlock: |-

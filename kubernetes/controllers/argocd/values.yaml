@@ -1,4 +1,9 @@
 configs:
+  rbac:
+    policy.default: role:readonly
+    scopes: "[groups]"
+    policy.csv: |
+      g, Argo CD Admins, role:admin
   params:
     server.insecure: true
     reposerver.parallelism.limit: "1"
@@ -7,6 +12,12 @@ configs:
     controller.kubectl.parallelism.limit: "5"
   cm:
     url: https://argocd.brwn.network
+    oidc.config: |
+      name: authentik
+      issuer: https://auth.brwn.network/application/o/argocd/
+      clientID: argocd
+      clientSecret: $authentik-oidc:client-secret
+      requestedScopes: [openid, profile, email]
     kustomize.buildOptions: "--enable-helm"
     resource.customizations.health.argoproj.io_Application: |
       hs = {}

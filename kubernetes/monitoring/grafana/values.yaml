@@ -6,6 +6,8 @@ resources:
     cpu: 100m
     memory: 512Mi
 
+envFromSecret: authentik-oidc
+
 serviceMonitor:
   enabled: true
 
@@ -54,6 +56,19 @@ grafana.ini:
     check_for_updates: false
   server:
     domain: "grafana.brwn.network"
+    root_url: https://grafana.brwn.network/
+  auth.generic_oauth:
+    enabled: true
+    name: authentik
+    allow_sign_up: true
+    auto_login: false
+    client_id: grafana
+    scopes: openid profile email
+    auth_url: https://auth.brwn.network/application/o/authorize/
+    token_url: https://auth.brwn.network/application/o/token/
+    api_url: https://auth.brwn.network/application/o/userinfo/
+    use_pkce: true
+    role_attribute_path: "contains(groups[*], 'Grafana Admins') && 'Admin' || 'Viewer'"
 
 sidecar:
   dashboards:

@@ -6,6 +6,16 @@ resources:
   - namespace.yaml
   - http-route.yaml
   - credentials-secret.yaml
+  - sso-credentials-secret.yaml
+
+configMapGenerator:
+  - name: authentik-sso-blueprint
+    files:
+      - grafana-blueprint.yaml
+      - argocd-blueprint.yaml
+
+generatorOptions:
+  disableNameSuffixHash: true
 
 helmCharts:
   - name: authentik
