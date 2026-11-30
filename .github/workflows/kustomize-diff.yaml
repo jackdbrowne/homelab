@@ -1,0 +1,49 @@
+name: Kustomize diff
+
+on:
+  pull_request:
+    paths:
+      - 'kubernetes/**'
+      - '.github/workflows/kustomize-diff.yaml'
+      - '.github/scripts/**'
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  diff:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+          cache: false
+      - uses: azure/setup-helm@v4.3.0
+        with:
+          version: v3.17.3
+      - name: Install rendering dependencies
+        run: |
+          python -m pip install PyYAML==6.0.2
+          go install sigs.k8s.io/kustomize/kustomize/v5@v5.6.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Render diff
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MERGE_SHA: ${{ github.sha }}
+        run: python .github/scripts/kustomize_diff.py "$BASE_SHA" "$MERGE_SHA" "$RUNNER_TEMP/kustomize-diff.json"
+      - name: Publish diff
+        uses: actions/github-script@v7
+        env:
+          REPORT_PATH: ${{ runner.temp }}/kustomize-diff.json
+          CAN_COMMENT: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
+        with:
+          script: |
+            await require('./.github/scripts/publish_kustomize_diff.js')({ github, context, core });
