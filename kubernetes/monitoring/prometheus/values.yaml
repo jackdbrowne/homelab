@@ -37,6 +37,7 @@ defaultRules:
 # Keep them on the API-server scrape and drop duplicates from kubelet /metrics.
 kubelet:
   serviceMonitor:
+    cAdvisorInterval: 30s
     metricRelabelings:
       # Preserve the chart's existing kubelet storage-bucket filter.
       - action: drop
