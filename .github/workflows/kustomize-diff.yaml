@@ -41,19 +41,17 @@ jobs:
         run: |
           python .github/scripts/kustomize_diff.py "$BASE_SHA" "$MERGE_SHA" "$RUNNER_TEMP/kustomize-diff.json"
           python -c 'import json, pathlib, sys; report = json.loads(pathlib.Path(sys.argv[1]).read_text()); pathlib.Path(sys.argv[2]).write_text("\n".join(item["diff"] for item in report) if report else "No rendered Kustomize differences found.\n")' "$RUNNER_TEMP/kustomize-diff.json" "$RUNNER_TEMP/kustomize-diff.diff"
-      - name: Retain full diff
-        id: full-diff
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: kustomize-diff
-          path: ${{ runner.temp }}/kustomize-diff.diff
-          if-no-files-found: error
-          retention-days: 14
+      - name: Show full diff
+        run: |
+          marker="$(cat /proc/sys/kernel/random/uuid)"
+          printf '::stop-commands::%s\n' "$marker"
+          cat "$RUNNER_TEMP/kustomize-diff.diff"
+          printf '\n::%s::\n' "$marker"
       - name: Publish diff
         uses: actions/github-script@v7
         env:
           REPORT_PATH: ${{ runner.temp }}/kustomize-diff.json
-          ARTIFACT_URL: ${{ steps.full-diff.outputs.artifact-url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           CAN_COMMENT: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
         with:
           script: |
