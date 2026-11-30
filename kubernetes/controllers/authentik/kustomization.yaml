@@ -8,10 +8,12 @@ resources:
   - longhorn-reference-grant.yaml
   - credentials-secret.yaml
   - sso-credentials-secret.yaml
+  - paperless-sso-secret.yaml
 
 configMapGenerator:
   - name: authentik-sso-blueprint
     files:
+      - paperless-blueprint.yaml
       - grafana-blueprint.yaml
       - argocd-blueprint.yaml
       - longhorn-blueprint.yaml

@@ -1,0 +1,51 @@
+paperless:
+  url: https://paperless.brwn.network
+  timeZone: Europe/London
+  existingSecret: paperless-credentials
+  admin:
+    existingSecret: paperless-credentials
+  extraEnv:
+    - name: PAPERLESS_ALLOWED_HOSTS
+      value: paperless-paperless-ngx
+    - name: PAPERLESS_APPS
+      value: allauth.socialaccount.providers.openid_connect
+    - name: PAPERLESS_SOCIAL_AUTO_SIGNUP
+      value: "true"
+    - name: PAPERLESS_SOCIALACCOUNT_PROVIDERS
+      valueFrom:
+        secretKeyRef:
+          name: paperless-credentials
+          key: social-providers
+
+postgresql:
+  auth:
+    existingSecret: paperless-credentials
+  standalone:
+    persistence:
+      storageClass: longhorn
+  podSecurityContext:
+    appArmorProfile:
+      type: Unconfined
+
+valkey:
+  tests:
+    enabled: false
+  auth:
+    existingSecret: paperless-credentials
+  standalone:
+    persistence:
+      storageClass: longhorn
+  podSecurityContext:
+    appArmorProfile:
+      type: Unconfined
+
+# Match the existing AppArmor workaround on the cluster nodes.
+podSecurityContext:
+  appArmorProfile:
+    type: Unconfined
+
+persistence:
+  data:
+    storageClass: longhorn
+  media:
+    storageClass: longhorn

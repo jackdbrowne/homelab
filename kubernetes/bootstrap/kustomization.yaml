@@ -22,3 +22,5 @@ resources:
   - prometheus-app.yaml
   - grafana-app.yaml
   - metrics-server-app.yaml
+  # Wave 6: Services
+  - paperless-app.yaml
