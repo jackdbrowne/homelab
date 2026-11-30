@@ -1,0 +1,78 @@
+name: Kustomize diff
+
+on:
+  pull_request:
+    paths:
+      - 'kubernetes/**'
+      - '.github/workflows/kustomize-diff.yaml'
+      - '.github/scripts/kustomize_diff.py'
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  diff:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+          cache: false
+      - uses: azure/setup-helm@v4.3.0
+        with:
+          version: v3.17.3
+      - name: Install rendering dependencies
+        run: |
+          python -m pip install PyYAML==6.0.2
+          go install sigs.k8s.io/kustomize/kustomize/v5@v5.6.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Render diff
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MERGE_SHA: ${{ github.sha }}
+        run: python .github/scripts/kustomize_diff.py "$BASE_SHA" "$MERGE_SHA" "$RUNNER_TEMP/kustomize-diff.txt"
+      - name: Publish diff
+        uses: actions/github-script@v7
+        env:
+          REPORT_PATH: ${{ runner.temp }}/kustomize-diff.txt
+          CAN_COMMENT: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- kustomize-diff -->';
+            const report = fs.readFileSync(process.env.REPORT_PATH, 'utf8');
+            // Leave room for formatting and multi-byte characters within GitHub's comment limit.
+            const limit = 55000;
+            let excerpt = report;
+            if (Buffer.byteLength(excerpt, 'utf8') > limit) {
+              excerpt = Buffer.from(excerpt, 'utf8').subarray(0, limit).toString('utf8');
+              excerpt += '\n\nDiff truncated to fit the comment limit.';
+            }
+            let fenceLength = 3;
+            for (const match of excerpt.matchAll(/`+/g)) {
+              fenceLength = Math.max(fenceLength, match[0].length + 1);
+            }
+            const fence = '`'.repeat(fenceLength);
+            const body = `${marker}\n### Kustomize changes\n\nSecret data is redacted.\n\n<details><summary>Show rendered diff</summary>\n\n${fence}diff\n${excerpt}\n${fence}\n</details>`;
+            await core.summary.addRaw(body).write();
+            if (process.env.CAN_COMMENT !== 'true') {
+              core.notice('PR comment skipped because the token may be read-only; see the job summary.');
+              return;
+            }
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+            const existing = comments.find(c => c.user.login === 'github-actions[bot]' && c.body?.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
