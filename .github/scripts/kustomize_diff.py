@@ -64,25 +64,34 @@ def render(root, path):
     return yaml.safe_dump_all(documents, sort_keys=True, allow_unicode=True).splitlines(keepends=True)
 
 
-def main():
-    if len(sys.argv) != 4:
-        sys.exit("Usage: kustomize_diff.py BASE_REV MERGE_REV OUTPUT_FILE")
-    base_rev, merge_rev, output_file = sys.argv[1:]
+def compare_components(base, merged):
+    paths = sorted(kustomizations(base) | kustomizations(merged))
+    changes = []
+    for path in paths:
+        print(f"Rendering {path}", flush=True)
+        before, after = render(base, path), render(merged, path)
+        diff = "".join(difflib.unified_diff(before, after, fromfile=f"base/{path}", tofile=f"merge/{path}"))
+        if diff:
+            changes.append({"path": str(path), "diff": diff})
+    return changes
+
+
+def compare_revisions(base_rev, merge_rev):
     with tempfile.TemporaryDirectory(prefix="kustomize-diff-") as temp:
         base, merged = Path(temp) / "base", Path(temp) / "merged"
         base.mkdir()
         merged.mkdir()
         extract_revision(base_rev, base)
         extract_revision(merge_rev, merged)
-        paths = sorted(kustomizations(base) | kustomizations(merged))
-        changes = []
-        for path in paths:
-            print(f"Rendering {path}", flush=True)
-            before, after = render(base, path), render(merged, path)
-            diff = "".join(difflib.unified_diff(before, after, fromfile=f"base/{path}", tofile=f"merge/{path}"))
-            if diff:
-                changes.append({"path": str(path), "diff": diff})
-        Path(output_file).write_text(json.dumps(changes, ensure_ascii=False), encoding="utf-8")
+        return compare_components(base, merged)
+
+
+def main():
+    if len(sys.argv) != 4:
+        sys.exit("Usage: kustomize_diff.py BASE_REV MERGE_REV OUTPUT_FILE")
+    base_rev, merge_rev, output_file = sys.argv[1:]
+    changes = compare_revisions(base_rev, merge_rev)
+    Path(output_file).write_text(json.dumps(changes, ensure_ascii=False), encoding="utf-8")
 
 
 if __name__ == "__main__":
