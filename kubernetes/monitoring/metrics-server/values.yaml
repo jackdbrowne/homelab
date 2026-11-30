@@ -1,9 +1,6 @@
 ---
 nameOverride: metrics-server
 
-podAnnotations:
-  pi-kube.example.com/kustomize-diff-test: "temporary PR test"
-
 namespaceOverride: metrics-server
 
 rbac:

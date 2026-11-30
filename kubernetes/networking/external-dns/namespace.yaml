@@ -2,5 +2,3 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: external-dns
-  annotations:
-    pi-kube.example.com/kustomize-diff-test: "temporary PR test"
