@@ -34,11 +34,7 @@ defaultRules:
 
 ## Component scraping
 # K3s exposes the same control-plane metrics on its API and kubelet endpoints.
-# Keep the full histogram buckets on the API-server scrape before dropping the
-# duplicate metric families from the kubelet's /metrics endpoint.
-kubeApiServer:
-  serviceMonitor:
-    metricRelabelings: []
+# Keep them on the API-server scrape and drop duplicates from kubelet /metrics.
 kubelet:
   serviceMonitor:
     metricRelabelings:
