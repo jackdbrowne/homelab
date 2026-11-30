@@ -52,7 +52,7 @@ jobs:
             const limit = 55000;
             const notice = '\n\nSome diffs were truncated or omitted to fit the comment limit.';
             const escapeHtml = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-            let body = `${marker}\n### Kustomize changes\n\nSecret data is redacted.\n`;
+            let body = `${marker}\n### Kustomize changes\n`;
             if (!report.length) body += '\nNo rendered Kustomize differences found.\n';
             let truncated = false;
             for (const { path, diff } of report) {
