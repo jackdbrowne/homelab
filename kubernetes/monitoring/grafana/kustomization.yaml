@@ -8,6 +8,16 @@ resources:
   - grafana-credentials-secret.yaml
   - oidc-secret.yaml
 
+configMapGenerator:
+  # Upstream example: https://docs.goauthentik.io/sys-mgmt/ops/monitoring/
+  - name: authentik-dashboard
+    files:
+      - authentik-dashboard.json
+    options:
+      disableNameSuffixHash: true
+      labels:
+        grafana_dashboard: "1"
+
 helmCharts:
   - name: grafana
     repo: https://grafana-community.github.io/helm-charts

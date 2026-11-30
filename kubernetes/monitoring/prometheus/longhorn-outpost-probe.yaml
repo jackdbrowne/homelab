@@ -1,0 +1,15 @@
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: authentik-longhorn-callback
+spec:
+  jobName: authentik-longhorn-callback
+  interval: 60s
+  scrapeTimeout: 10s
+  module: longhorn_outpost
+  prober:
+    url: blackbox-prometheus-blackbox-exporter.prometheus.svc.cluster.local:9115
+  targets:
+    staticConfig:
+      static:
+        - https://traefik.traefik.svc.cluster.local/outpost.goauthentik.io/ping
