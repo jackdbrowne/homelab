@@ -43,6 +43,7 @@ applicationSet:
     enabled: true
     serviceMonitor:
       enabled: true
+      interval: 60s
   resources:
     limits:
       memory: 128Mi
@@ -55,6 +56,7 @@ controller:
     enabled: true
     serviceMonitor:
       enabled: true
+      interval: 60s
   resources:
     limits:
       memory: 1Gi
@@ -78,6 +80,7 @@ notifications:
     enabled: true
     serviceMonitor:
       enabled: true
+      interval: 60s
   pdb:
     enabled: true
     maxUnavailable: 1
@@ -95,6 +98,7 @@ redis:
     enabled: true
     serviceMonitor:
       enabled: true
+      interval: 60s
   resources:
     limits:
       memory: 128Mi
@@ -110,6 +114,7 @@ repoServer:
     enabled: true
     serviceMonitor:
       enabled: true
+      interval: 60s
   resources:
     limits:
       memory: 256Mi
@@ -136,6 +141,7 @@ server:
     enabled: true
     serviceMonitor:
       enabled: true
+      interval: 60s
   pdb:
     enabled: true
     maxUnavailable: 1
