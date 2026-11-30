@@ -12,6 +12,15 @@ import tempfile
 import yaml
 
 
+class KubernetesLoader(yaml.SafeLoader):
+    # PyYAML's YAML 1.1 resolver treats the scalar "=" as a special value tag,
+    # which is not used by Kubernetes and has no safe constructor.
+    yaml_implicit_resolvers = {
+        key: [(tag, regexp) for tag, regexp in resolvers if tag != "tag:yaml.org,2002:value"]
+        for key, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()
+    }
+
+
 def run(*args, cwd=None):
     return subprocess.run(args, cwd=cwd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
@@ -45,7 +54,7 @@ def render(root, path):
         return []
     try:
         output = run("kustomize", "build", "--enable-helm", str(root / path)).stdout
-        documents = list(yaml.safe_load_all(output))
+        documents = list(yaml.load_all(output, Loader=KubernetesLoader))
     except (subprocess.CalledProcessError, yaml.YAMLError) as error:
         # Rendered manifests and command output may contain secrets; do not log them.
         raise RuntimeError(f"Failed to render {path}; check its manifests and chart availability.") from error
