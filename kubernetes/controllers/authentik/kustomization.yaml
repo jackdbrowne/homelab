@@ -10,10 +10,12 @@ resources:
   - sso-credentials-secret.yaml
   - postgres-cluster.yaml
   - postgres-podmonitor.yaml
+  - actual-budget-sso-secret.yaml
 
 configMapGenerator:
   - name: authentik-sso-blueprint
     files:
+      - actual-budget-blueprint.yaml
       - paperless-blueprint.yaml
       - gitea-blueprint.yaml
       - grafana-blueprint.yaml

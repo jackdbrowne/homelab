@@ -1,0 +1,42 @@
+strategy:
+  type: Recreate
+serviceAccount:
+  automount: false
+persistence:
+  enabled: true
+  storageClass: longhorn
+  size: 2Gi
+login:
+  method: openid
+  allowedLoginMethods:
+    - openid
+  # Required by the chart schema; its OIDC templates remain disabled without Ingress.
+  openid:
+    discoveryUrl: https://auth.brwn.network/application/o/actual-budget/
+    existingSecret:
+      name: actual-budget-oidc
+      clientSecretKey: client-secret
+# The chart only emits its OIDC variables when ingress is enabled. Use the
+# Gateway API route and mount the secret directly until that restriction is fixed.
+extraEnvVars:
+  ACTUAL_OPENID_DISCOVERY_URL: https://auth.brwn.network/application/o/actual-budget/
+  ACTUAL_OPENID_CLIENT_ID: actual-budget
+  ACTUAL_OPENID_CLIENT_SECRET_FILE: /var/run/actual-oidc/client-secret
+  ACTUAL_OPENID_SERVER_HOSTNAME: https://actual.brwn.network
+  ACTUAL_OPENID_ENFORCE: "true"
+  ACTUAL_USER_CREATION_MODE: login
+  ACTUAL_TOKEN_EXPIRATION: openid-provider
+volumes:
+  - name: oidc-secret
+    secret:
+      secretName: actual-budget-oidc
+volumeMounts:
+  - name: oidc-secret
+    mountPath: /var/run/actual-oidc
+    readOnly: true
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 512Mi
