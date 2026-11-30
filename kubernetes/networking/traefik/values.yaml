@@ -25,8 +25,8 @@ api:
 
 providers:
   kubernetesCRD:
-    # -- Don't use Traefik's proprietary IngressRoute
-    enabled: false
+    # -- Enable Middleware resources for Gateway API ExtensionRef filters.
+    enabled: true
   kubernetesIngress:
     # -- Don't use Kubernetes Ingress provider
     enabled: false

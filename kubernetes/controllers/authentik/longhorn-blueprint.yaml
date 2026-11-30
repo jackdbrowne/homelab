@@ -1,0 +1,40 @@
+version: 1
+metadata:
+  name: Longhorn SSO
+entries:
+  # Group membership is managed in authentik, alongside users.
+  - model: authentik_core.group
+    id: longhorn-admins
+    state: created
+    identifiers:
+      name: Longhorn Admins
+  - model: authentik_providers_proxy.proxyprovider
+    id: longhorn-provider
+    identifiers:
+      name: Longhorn Forward Auth
+    attrs:
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      mode: forward_single
+      external_host: https://longhorn.brwn.network
+  - model: authentik_core.application
+    id: longhorn-application
+    identifiers:
+      slug: longhorn
+    attrs:
+      name: Longhorn
+      provider: !KeyOf longhorn-provider
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf longhorn-application
+      group: !KeyOf longhorn-admins
+      order: 0
+    attrs:
+      enabled: true
+  # This list owns the embedded outpost's providers; add future proxy providers here.
+  - model: authentik_outposts.outpost
+    identifiers:
+      name: authentik Embedded Outpost
+    attrs:
+      providers:
+        - !KeyOf longhorn-provider

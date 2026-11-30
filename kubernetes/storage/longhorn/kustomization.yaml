@@ -4,6 +4,7 @@ namespace: longhorn
 
 resources:
   - http-route.yaml
+  - auth-middleware.yaml
   - nodes.yaml
 
 helmCharts:

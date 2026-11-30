@@ -11,6 +11,15 @@ spec:
   hostnames:
     - "longhorn.brwn.network"
   rules:
+    # The authentik callback must not use the forward-auth middleware.
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /outpost.goauthentik.io
+      backendRefs:
+        - name: authentik-server
+          namespace: authentik
+          port: 80
     - matches:
         - path:
             type: PathPrefix

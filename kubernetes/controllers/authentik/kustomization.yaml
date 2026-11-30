@@ -5,6 +5,7 @@ namespace: authentik
 resources:
   - namespace.yaml
   - http-route.yaml
+  - longhorn-reference-grant.yaml
   - credentials-secret.yaml
   - sso-credentials-secret.yaml
 
@@ -13,6 +14,7 @@ configMapGenerator:
     files:
       - grafana-blueprint.yaml
       - argocd-blueprint.yaml
+      - longhorn-blueprint.yaml
 
 generatorOptions:
   disableNameSuffixHash: true
