@@ -14,6 +14,7 @@ resources:
   # Wave 3: ArgoCD and Gateways
   - argocd-app.yaml
   - cert-manager-app.yaml
+  - cloudnative-pg-app.yaml
   - traefik-app.yaml
   # Wave 4: Infrastructure
   - external-dns-app.yaml
