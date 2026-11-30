@@ -1,9 +1,9 @@
 const fs = require('fs');
 const marker = '<!-- kustomize-diff -->';
 
-function formatReport(report) {
+function formatReport(report, artifactUrl) {
   const limit = 55000;
-  const notice = '\n\nSome diffs were truncated or omitted to fit the comment limit.';
+  const notice = `\n\nSome diffs were truncated or omitted to fit the comment limit. [Download the full diff](${artifactUrl}).`;
   const escapeHtml = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   let body = `${marker}\n### Kustomize changes\n`;
   if (!report.length) body += '\nNo rendered Kustomize differences found.\n';
@@ -31,7 +31,7 @@ function formatReport(report) {
 
 module.exports = async ({ github, context, core }) => {
   const report = JSON.parse(fs.readFileSync(process.env.REPORT_PATH, 'utf8'));
-  const body = formatReport(report);
+  const body = formatReport(report, process.env.ARTIFACT_URL);
   await core.summary.addRaw(body).write();
   if (process.env.CAN_COMMENT !== 'true') {
     core.notice('PR comment skipped because the token may be read-only; see the job summary.');
