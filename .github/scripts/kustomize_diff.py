@@ -3,6 +3,7 @@
 
 import difflib
 import io
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -80,9 +81,8 @@ def main():
             before, after = render(base, path), render(merged, path)
             diff = "".join(difflib.unified_diff(before, after, fromfile=f"base/{path}", tofile=f"merge/{path}"))
             if diff:
-                changes.append(diff)
-        report = "\n".join(changes) if changes else "No rendered Kustomize differences found.\n"
-        Path(output_file).write_text(report, encoding="utf-8")
+                changes.append({"path": str(path), "diff": diff})
+        Path(output_file).write_text(json.dumps(changes, ensure_ascii=False), encoding="utf-8")
 
 
 if __name__ == "__main__":

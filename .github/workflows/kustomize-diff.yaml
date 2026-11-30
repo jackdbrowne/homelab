@@ -38,30 +38,41 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           MERGE_SHA: ${{ github.sha }}
-        run: python .github/scripts/kustomize_diff.py "$BASE_SHA" "$MERGE_SHA" "$RUNNER_TEMP/kustomize-diff.txt"
+        run: python .github/scripts/kustomize_diff.py "$BASE_SHA" "$MERGE_SHA" "$RUNNER_TEMP/kustomize-diff.json"
       - name: Publish diff
         uses: actions/github-script@v7
         env:
-          REPORT_PATH: ${{ runner.temp }}/kustomize-diff.txt
+          REPORT_PATH: ${{ runner.temp }}/kustomize-diff.json
           CAN_COMMENT: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
         with:
           script: |
             const fs = require('fs');
             const marker = '<!-- kustomize-diff -->';
-            const report = fs.readFileSync(process.env.REPORT_PATH, 'utf8');
-            // Leave room for formatting and multi-byte characters within GitHub's comment limit.
+            const report = JSON.parse(fs.readFileSync(process.env.REPORT_PATH, 'utf8'));
             const limit = 55000;
-            let excerpt = report;
-            if (Buffer.byteLength(excerpt, 'utf8') > limit) {
-              excerpt = Buffer.from(excerpt, 'utf8').subarray(0, limit).toString('utf8');
-              excerpt += '\n\nDiff truncated to fit the comment limit.';
+            const notice = '\n\nSome diffs were truncated or omitted to fit the comment limit.';
+            const escapeHtml = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            let body = `${marker}\n### Kustomize changes\n\nSecret data is redacted.\n`;
+            if (!report.length) body += '\nNo rendered Kustomize differences found.\n';
+            let truncated = false;
+            for (const { path, diff } of report) {
+              // Bound each section while keeping its markup and code fence intact.
+              let excerpt = diff;
+              if (Buffer.byteLength(excerpt, 'utf8') > 48000) {
+                excerpt = Buffer.from(excerpt, 'utf8').subarray(0, 48000).toString('utf8');
+                truncated = true;
+              }
+              let fenceLength = 3;
+              for (const match of excerpt.matchAll(/`+/g)) fenceLength = Math.max(fenceLength, match[0].length + 1);
+              const fence = '`'.repeat(fenceLength);
+              const section = `\n<details><summary>${escapeHtml(path)}</summary>\n\n${fence}diff\n${excerpt}\n${fence}\n</details>\n`;
+              if (Buffer.byteLength(body + section + notice, 'utf8') > limit) {
+                truncated = true;
+                continue;
+              }
+              body += section;
             }
-            let fenceLength = 3;
-            for (const match of excerpt.matchAll(/`+/g)) {
-              fenceLength = Math.max(fenceLength, match[0].length + 1);
-            }
-            const fence = '`'.repeat(fenceLength);
-            const body = `${marker}\n### Kustomize changes\n\nSecret data is redacted.\n\n<details><summary>Show rendered diff</summary>\n\n${fence}diff\n${excerpt}\n${fence}\n</details>`;
+            if (truncated) body += notice;
             await core.summary.addRaw(body).write();
             if (process.env.CAN_COMMENT !== 'true') {
               core.notice('PR comment skipped because the token may be read-only; see the job summary.');
