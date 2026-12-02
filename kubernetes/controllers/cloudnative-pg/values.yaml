@@ -1,3 +1,6 @@
+monitoring:
+  podMonitorEnabled: true
+
 resources:
   requests:
     cpu: 20m
