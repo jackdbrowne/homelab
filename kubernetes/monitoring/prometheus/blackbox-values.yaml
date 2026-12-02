@@ -1,0 +1,23 @@
+config:
+  modules:
+    # Probe the internal Gateway with the external host and certificate name.
+    longhorn_outpost:
+      prober: http
+      timeout: 5s
+      http:
+        method: GET
+        preferred_ip_protocol: ip4
+        follow_redirects: false
+        valid_status_codes:
+          - 204
+        headers:
+          Host: longhorn.brwn.network
+        tls_config:
+          server_name: longhorn.brwn.network
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 128Mi

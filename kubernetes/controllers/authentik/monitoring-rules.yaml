@@ -1,0 +1,48 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: authentik-alerts
+spec:
+  groups:
+    - name: authentik
+      rules:
+        - alert: AuthentikServerMetricsUnavailable
+          expr: absent(up{namespace="authentik", service="authentik-server-metrics"} == 1)
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: Authentik server metrics are unavailable
+            description: Prometheus cannot scrape any authentik server metrics target.
+        - alert: AuthentikWorkerMetricsUnavailable
+          expr: absent(up{namespace="authentik", service="authentik-worker-metrics"} == 1)
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: Authentik worker metrics are unavailable
+            description: Prometheus cannot scrape any authentik worker metrics target.
+        - alert: AuthentikWorkerTaskErrors
+          expr: sum(increase(authentik_tasks_errors_total{namespace="authentik"}[10m])) > 5
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: Authentik worker tasks are failing
+            description: More than five authentik task attempts failed over ten minutes.
+        - alert: AuthentikWorkerQueueBacklog
+          expr: max(authentik_tasks_queued{namespace="authentik"}) > 50
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: Authentik task queue is backed up
+            description: More than 50 authentik tasks have remained queued for 15 minutes.
+        - alert: AuthentikLonghornCallbackUnavailable
+          expr: probe_success{job="authentik-longhorn-callback"} == 0 or absent(probe_success{job="authentik-longhorn-callback"})
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: Longhorn authentik callback is unavailable
+            description: The Longhorn outpost callback is failing or its probe is missing.

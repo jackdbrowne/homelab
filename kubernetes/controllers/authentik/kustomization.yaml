@@ -8,6 +8,7 @@ resources:
   - longhorn-reference-grant.yaml
   - credentials-secret.yaml
   - sso-credentials-secret.yaml
+  - monitoring-rules.yaml
 
 configMapGenerator:
   - name: authentik-sso-blueprint
