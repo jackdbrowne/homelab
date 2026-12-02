@@ -1,9 +1,26 @@
 const fs = require('fs');
+const { randomUUID } = require('crypto');
 const marker = '<!-- kustomize-diff -->';
 
-function formatReport(report) {
+function logReport(report, core) {
+  if (!report.length) {
+    core.info('No rendered Kustomize differences found.');
+    return;
+  }
+  for (const { path, diff } of report) {
+    const token = randomUUID();
+    core.startGroup(path);
+    // Treat workflow-command-like text in rendered manifests as plain output.
+    process.stdout.write(`::stop-commands::${token}\n`);
+    process.stdout.write(diff.endsWith('\n') ? diff : `${diff}\n`);
+    process.stdout.write(`::${token}::\n`);
+    core.endGroup();
+  }
+}
+
+function formatReport(report, runUrl) {
   const limit = 55000;
-  const notice = '\n\nSome diffs were truncated or omitted to fit the comment limit.';
+  const notice = `\n\nSome diffs were truncated or omitted to fit the comment limit. [View the full diff in the Actions run](${runUrl}) under the **Publish diff** step.`;
   const escapeHtml = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   let body = `${marker}\n### Kustomize changes\n`;
   if (!report.length) body += '\nNo rendered Kustomize differences found.\n';
@@ -31,7 +48,8 @@ function formatReport(report) {
 
 module.exports = async ({ github, context, core }) => {
   const report = JSON.parse(fs.readFileSync(process.env.REPORT_PATH, 'utf8'));
-  const body = formatReport(report);
+  logReport(report, core);
+  const body = formatReport(report, process.env.RUN_URL);
   await core.summary.addRaw(body).write();
   if (process.env.CAN_COMMENT !== 'true') {
     core.notice('PR comment skipped because the token may be read-only; see the job summary.');
@@ -49,3 +67,4 @@ module.exports = async ({ github, context, core }) => {
 };
 
 module.exports.formatReport = formatReport;
+module.exports.logReport = logReport;
