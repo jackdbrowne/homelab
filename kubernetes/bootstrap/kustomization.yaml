@@ -26,3 +26,4 @@ resources:
   - grafana-app.yaml
   - gitea-app.yaml
   - paperless-app.yaml
+  - actual-budget-app.yaml

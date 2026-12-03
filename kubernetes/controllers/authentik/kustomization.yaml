@@ -14,6 +14,7 @@ resources:
 configMapGenerator:
   - name: authentik-sso-blueprint
     files:
+      - actual-budget-blueprint.yaml
       - paperless-blueprint.yaml
       - gitea-blueprint.yaml
       - grafana-blueprint.yaml
