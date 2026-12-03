@@ -18,10 +18,8 @@ spec:
     server: https://kubernetes.default.svc
     namespace: authentik
   syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
-      allowEmpty: false
+    # Keep manual sync during the planned PostgreSQL migration. Restore
+    # automated sync in a follow-up after cutover is verified.
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true
