@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: paperless
+
+resources:
+  - namespace.yaml
+  - credentials-secret.yaml
+  - postgres-cluster.yaml
+  - postgres-podmonitor.yaml
+  - http-route.yaml
+  - exporter.yaml
+
+helmCharts:
+  - name: paperless-ngx
+    repo: https://repo.helmforge.dev
+    version: 1.1.1
+    releaseName: paperless
+    namespace: paperless
+    valuesFile: values.yaml

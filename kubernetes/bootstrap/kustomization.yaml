@@ -25,3 +25,4 @@ resources:
   # Wave 6: Applications
   - grafana-app.yaml
   - gitea-app.yaml
+  - paperless-app.yaml
