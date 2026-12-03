@@ -7,6 +7,9 @@ resources:
   - http-route.yaml
   - oidc-secret.yaml
 
+patches:
+  - path: oidc-env-patch.yaml
+
 helmCharts:
   - name: actualbudget
     repo: https://community-charts.github.io/helm-charts
