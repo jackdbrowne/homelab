@@ -6,7 +6,6 @@ resources:
   - namespace.yaml
   - http-route.yaml
   - oidc-secret.yaml
-  - probe.yaml
 
 helmCharts:
   - name: actualbudget
@@ -15,9 +14,3 @@ helmCharts:
     releaseName: actual-budget
     namespace: actual-budget
     valuesFile: values.yaml
-  - name: prometheus-blackbox-exporter
-    repo: https://prometheus-community.github.io/helm-charts
-    version: 12.0.0
-    releaseName: actual-budget-probe
-    namespace: actual-budget
-    valuesFile: blackbox-values.yaml
