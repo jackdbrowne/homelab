@@ -1,15 +1,34 @@
 # Paperless-ngx
 
 Paperless is available at https://paperless.brwn.network through the internal
-Gateway. Sign in with Authentik; newly created social accounts need permissions
-assigned by a Paperless administrator. The local `admin` account is retained
-for recovery. After Authentik syncs, restart its worker once the SSO Secret has
-reconciled so it reads the new environment variable. Verify the Paperless
-blueprint was applied. The local
-administrator initial password is in the `paperless-credentials` Secret; store
+Gateway. Sign in with Authentik. The local `admin` account is retained for
+recovery. Its initial password is in the `paperless-credentials` Secret; store
 recovery credentials securely outside the cluster. Paperless only uses the
 bootstrap password when creating the account, so changing the Secret does not
 change the password of an existing user.
+
+## Authentik groups and permissions
+
+Authentik's Paperless blueprint creates a `Paperless Users` group without
+changing its membership. Before relying on SSO, an administrator must:
+
+1. In Paperless, sign in as the local `admin` and create a group named exactly
+   `Paperless Users` under Settings > Users & Groups. Assign permissions for
+   UI settings, saved views, and the document features its members need. At a
+   minimum, allow viewing UI settings and saved views; add and change
+   permissions are needed to save them. Document and object permissions must
+   also be assigned for members to access documents.
+2. In Authentik, add the intended users to `Paperless Users`. Verify the
+   Paperless SSO blueprint has applied the group.
+3. Sign out and sign in through Authentik again. Confirm the existing account
+   belongs to the Paperless group and the UI and document access work.
+
+Paperless syncs group membership from Authentik at each social login. Groups
+must already exist in Paperless and have matching names; permissions are
+managed in Paperless. This replaces the user's Paperless group memberships
+with matching groups from Authentik, including removing locally assigned groups
+that are absent from the claim. The provider's existing `profile` scope supplies
+the groups claim. Keep the local admin account outside this sync for recovery.
 
 The exporter uses this local admin account to access the Paperless API and
 exposes metrics to the cluster Prometheus through a ServiceMonitor. If the

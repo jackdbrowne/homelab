@@ -9,6 +9,9 @@ paperless:
       value: paperless-paperless-ngx
     - name: PAPERLESS_APPS
       value: allauth.socialaccount.providers.openid_connect
+    # Authentik includes group names in the existing profile scope.
+    - name: PAPERLESS_SOCIAL_ACCOUNT_SYNC_GROUPS
+      value: "true"
     - name: PAPERLESS_SOCIAL_AUTO_SIGNUP
       value: "true"
     - name: PAPERLESS_SOCIALACCOUNT_PROVIDERS
