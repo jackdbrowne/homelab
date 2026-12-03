@@ -9,6 +9,12 @@ resources:
   - postgres-podmonitor.yaml
   - http-route.yaml
   - exporter.yaml
+  - group-setup-job.yaml
+
+configMapGenerator:
+  - name: paperless-group-setup
+    files:
+      - scripts/sync-group.py
 
 helmCharts:
   - name: paperless-ngx

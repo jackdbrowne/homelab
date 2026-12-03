@@ -10,22 +10,24 @@ change the password of an existing user.
 ## Authentik groups and permissions
 
 Authentik's Paperless blueprint creates a `Paperless Users` group without
-changing its membership. Before relying on SSO, an administrator must:
+changing its membership. After Paperless is healthy, an Argo CD PostSync job
+creates the matching Paperless group and reconciles its global permissions for
+UI settings, saved views, documents and related metadata. It also grants view
+and change permissions for tasks. It does not grant user, group, workflow,
+mail or application-configuration administration. The exact list is in
+`scripts/sync-group.py`; the job replaces the group's global permissions with
+that list on each full sync. Object-level permissions still control access to
+individual documents and metadata.
 
-1. In Paperless, sign in as the local `admin` and create a group named exactly
-   `Paperless Users` under Settings > Users & Groups. Assign permissions for
-   UI settings, saved views, and the document features its members need. At a
-   minimum, allow viewing UI settings and saved views; add and change
-   permissions are needed to save them. Document and object permissions must
-   also be assigned for members to access documents.
-2. In Authentik, add the intended users to `Paperless Users`. Verify the
-   Paperless SSO blueprint has applied the group.
-3. Sign out and sign in through Authentik again. Confirm the existing account
-   belongs to the Paperless group and the UI and document access work.
+After the PR is deployed, add intended users to `Paperless Users` in
+Authentik. Once both the blueprint and PostSync job have succeeded, sign out
+and back in via Authentik. Confirm the account belongs to the Paperless group
+and the UI and document access work. Selective Argo CD syncs do not run hooks;
+use a full sync when the group setup job needs to run again.
 
 Paperless syncs group membership from Authentik at each social login. Groups
-must already exist in Paperless and have matching names; permissions are
-managed in Paperless. This replaces the user's Paperless group memberships
+must already exist in Paperless and have matching names; global permissions are
+managed by the setup job. This replaces the user's Paperless group memberships
 with matching groups from Authentik, including removing locally assigned groups
 that are absent from the claim. The provider's existing `profile` scope supplies
 the groups claim. Keep the local admin account outside this sync for recovery.
