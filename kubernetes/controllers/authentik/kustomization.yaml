@@ -9,11 +9,14 @@ resources:
   - credentials-secret.yaml
   - sso-credentials-secret.yaml
   - paperless-sso-secret.yaml
+  - postgres-cluster.yaml
+  - postgres-podmonitor.yaml
 
 configMapGenerator:
   - name: authentik-sso-blueprint
     files:
       - paperless-blueprint.yaml
+      - gitea-blueprint.yaml
       - grafana-blueprint.yaml
       - argocd-blueprint.yaml
       - longhorn-blueprint.yaml

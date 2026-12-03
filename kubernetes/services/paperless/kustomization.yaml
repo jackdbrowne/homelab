@@ -5,6 +5,8 @@ namespace: paperless
 resources:
   - namespace.yaml
   - credentials-secret.yaml
+  - postgres-cluster.yaml
+  - postgres-podmonitor.yaml
   - http-route.yaml
   - exporter.yaml
 

@@ -17,15 +17,17 @@ paperless:
           name: paperless-credentials
           key: social-providers
 
+database:
+  mode: external
+  external:
+    host: paperless-db-rw
+    name: paperless
+    username: paperless
+    existingSecret: paperless-db-app
+    existingSecretPasswordKey: password
+
 postgresql:
-  auth:
-    existingSecret: paperless-credentials
-  standalone:
-    persistence:
-      storageClass: longhorn
-  podSecurityContext:
-    appArmorProfile:
-      type: Unconfined
+  enabled: false
 
 valkey:
   tests:

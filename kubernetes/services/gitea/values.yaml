@@ -1,0 +1,64 @@
+replicaCount: 1
+
+# Avoid overlapping writers to the ReadWriteOnce Gitea data volume.
+strategy:
+  type: Recreate
+  rollingUpdate: null
+
+persistence:
+  enabled: true
+  storageClass: longhorn
+  size: 10Gi
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 1Gi
+
+# PostgreSQL is managed by CloudNativePG; use the built-in cache.
+postgresql-ha:
+  enabled: false
+postgresql:
+  enabled: false
+valkey-cluster:
+  enabled: false
+valkey:
+  enabled: false
+
+gitea:
+  admin:
+    existingSecret: gitea-admin
+    email: gitea@brwn.network
+    passwordMode: initialOnlyNoReset
+  metrics:
+    enabled: true
+    serviceMonitor:
+      enabled: true
+      interval: 60s
+  oauth:
+    - name: authentik
+      provider: openidConnect
+      existingSecret: gitea-authentik
+      autoDiscoverUrl: https://auth.brwn.network/application/o/gitea/.well-known/openid-configuration
+      scopes: email profile
+  additionalConfigFromEnvs:
+    - name: GITEA__database__PASSWD
+      valueFrom:
+        secretKeyRef:
+          name: gitea-db-app
+          key: password
+  config:
+    server:
+      DOMAIN: gitea.brwn.network
+      ROOT_URL: https://gitea.brwn.network/
+      DISABLE_SSH: true
+    database:
+      DB_TYPE: postgres
+      HOST: gitea-db-rw:5432
+      NAME: gitea
+      USER: gitea
+    service:
+      DISABLE_REGISTRATION: false
+      ALLOW_ONLY_EXTERNAL_REGISTRATION: true

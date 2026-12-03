@@ -1,10 +1,45 @@
 const fs = require('fs');
+const { randomUUID } = require('crypto');
 const marker = '<!-- kustomize-diff -->';
+const escapeHtml = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-function formatReport(report) {
+function formatSection(path, diff) {
+  let fenceLength = 3;
+  for (const match of diff.matchAll(/`+/g)) fenceLength = Math.max(fenceLength, match[0].length + 1);
+  const fence = '`'.repeat(fenceLength);
+  return `\n<details><summary>${escapeHtml(path)}</summary>\n\n${fence}diff\n${diff}\n${fence}\n</details>\n`;
+}
+
+function formatSummary(report) {
+  let body = '### Kustomize changes\n';
+  if (!report.length) return `${body}\nNo rendered Kustomize differences found.\n`;
+  for (const { path, diff } of report) body += formatSection(path, diff);
+  // GitHub rejects summaries larger than 1 MiB per step; leave room for a newline.
+  if (Buffer.byteLength(body, 'utf8') > 1048000) {
+    return '### Kustomize changes\n\nThe full diff exceeds GitHub’s job summary limit. Open the **Publish diff** step logs to view it.\n';
+  }
+  return body;
+}
+
+function logReport(report, core) {
+  if (!report.length) {
+    core.info('No rendered Kustomize differences found.');
+    return;
+  }
+  for (const { path, diff } of report) {
+    const token = randomUUID();
+    core.startGroup(path);
+    // Treat workflow-command-like text in rendered manifests as plain output.
+    process.stdout.write(`::stop-commands::${token}\n`);
+    process.stdout.write(diff.endsWith('\n') ? diff : `${diff}\n`);
+    process.stdout.write(`::${token}::\n`);
+    core.endGroup();
+  }
+}
+
+function formatReport(report, runUrl) {
   const limit = 55000;
-  const notice = '\n\nSome diffs were truncated or omitted to fit the comment limit.';
-  const escapeHtml = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const notice = `\n\nSome diffs were truncated or omitted to fit the comment limit. [View the full diff in the Actions run summary](${runUrl}).`;
   let body = `${marker}\n### Kustomize changes\n`;
   if (!report.length) body += '\nNo rendered Kustomize differences found.\n';
   let truncated = false;
@@ -15,10 +50,7 @@ function formatReport(report) {
       excerpt = Buffer.from(excerpt, 'utf8').subarray(0, 48000).toString('utf8');
       truncated = true;
     }
-    let fenceLength = 3;
-    for (const match of excerpt.matchAll(/`+/g)) fenceLength = Math.max(fenceLength, match[0].length + 1);
-    const fence = '`'.repeat(fenceLength);
-    const section = `\n<details><summary>${escapeHtml(path)}</summary>\n\n${fence}diff\n${excerpt}\n${fence}\n</details>\n`;
+    const section = formatSection(path, excerpt);
     if (Buffer.byteLength(body + section + notice, 'utf8') > limit) {
       truncated = true;
       continue;
@@ -31,8 +63,9 @@ function formatReport(report) {
 
 module.exports = async ({ github, context, core }) => {
   const report = JSON.parse(fs.readFileSync(process.env.REPORT_PATH, 'utf8'));
-  const body = formatReport(report);
-  await core.summary.addRaw(body).write();
+  logReport(report, core);
+  const body = formatReport(report, process.env.RUN_URL);
+  await core.summary.addRaw(formatSummary(report)).write();
   if (process.env.CAN_COMMENT !== 'true') {
     core.notice('PR comment skipped because the token may be read-only; see the job summary.');
     return;
@@ -49,3 +82,5 @@ module.exports = async ({ github, context, core }) => {
 };
 
 module.exports.formatReport = formatReport;
+module.exports.formatSummary = formatSummary;
+module.exports.logReport = logReport;

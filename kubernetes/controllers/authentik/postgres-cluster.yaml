@@ -1,0 +1,30 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: authentik-db
+  namespace: authentik
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+    argocd.argoproj.io/sync-options: Prune=confirm,Delete=confirm
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.11-standard-trixie
+  # Work around stacked AppArmor signal denials until the node runtime is fixed.
+  # Explicit fsGroup is needed when overriding the default pod security context.
+  podSecurityContext:
+    appArmorProfile:
+      type: Unconfined
+    fsGroup: 26
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  storage:
+    storageClass: longhorn
+    size: 8Gi
+  bootstrap:
+    initdb:
+      database: authentik
+      owner: authentik

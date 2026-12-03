@@ -1,0 +1,11 @@
+monitoring:
+  podMonitorEnabled: true
+  grafanaDashboard:
+    create: true
+
+resources:
+  requests:
+    cpu: 20m
+    memory: 128Mi
+  limits:
+    memory: 512Mi

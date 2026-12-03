@@ -8,8 +8,14 @@ global:
     - name: AUTHENTIK_POSTGRESQL__PASSWORD
       valueFrom:
         secretKeyRef:
-          name: authentik-credentials
+          name: authentik-db-app
           key: password
+
+authentik:
+  postgresql:
+    host: authentik-db-rw
+    name: authentik
+    user: authentik
 
 blueprints:
   configMaps:
@@ -47,22 +53,4 @@ worker:
       memory: 1Gi
 
 postgresql:
-  enabled: true
-  auth:
-    existingSecret: authentik-credentials
-  primary:
-    # Work around stacked AppArmor signal denials on Ubuntu 26.04/containerd.
-    # Remove once the node runtime provides a corrected AppArmor profile.
-    containerSecurityContext:
-      appArmorProfile:
-        type: Unconfined
-    persistence:
-      enabled: true
-      storageClass: longhorn
-      size: 8Gi
-    resources:
-      requests:
-        cpu: 100m
-        memory: 256Mi
-      limits:
-        memory: 512Mi
+  enabled: false
