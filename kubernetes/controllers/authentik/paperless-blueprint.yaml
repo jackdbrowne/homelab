@@ -2,6 +2,11 @@ version: 1
 metadata:
   name: Paperless SSO
 entries:
+  # Membership is managed in Authentik, alongside users.
+  - model: authentik_core.group
+    state: created
+    identifiers:
+      name: Paperless Users
   - model: authentik_providers_oauth2.oauth2provider
     id: paperless-provider
     identifiers:

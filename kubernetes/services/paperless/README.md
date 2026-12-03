@@ -1,15 +1,36 @@
 # Paperless-ngx
 
 Paperless is available at https://paperless.brwn.network through the internal
-Gateway. Sign in with Authentik; newly created social accounts need permissions
-assigned by a Paperless administrator. The local `admin` account is retained
-for recovery. After Authentik syncs, restart its worker once the SSO Secret has
-reconciled so it reads the new environment variable. Verify the Paperless
-blueprint was applied. The local
-administrator initial password is in the `paperless-credentials` Secret; store
+Gateway. Sign in with Authentik. The local `admin` account is retained for
+recovery. Its initial password is in the `paperless-credentials` Secret; store
 recovery credentials securely outside the cluster. Paperless only uses the
 bootstrap password when creating the account, so changing the Secret does not
 change the password of an existing user.
+
+## Authentik groups and permissions
+
+Authentik's Paperless blueprint creates a `Paperless Users` group without
+changing its membership. After Paperless is healthy, an Argo CD PostSync job
+creates the matching Paperless group and reconciles its global permissions for
+UI settings, saved views, documents and related metadata. It also grants view
+and change permissions for tasks. It does not grant user, group, workflow,
+mail or application-configuration administration. The exact list is in
+`scripts/sync-group.py`; the job replaces the group's global permissions with
+that list on each full sync. Object-level permissions still control access to
+individual documents and metadata.
+
+After the PR is deployed, add intended users to `Paperless Users` in
+Authentik. Once both the blueprint and PostSync job have succeeded, sign out
+and back in via Authentik. Confirm the account belongs to the Paperless group
+and the UI and document access work. Selective Argo CD syncs do not run hooks;
+use a full sync when the group setup job needs to run again.
+
+Paperless syncs group membership from Authentik at each social login. Groups
+must already exist in Paperless and have matching names; global permissions are
+managed by the setup job. This replaces the user's Paperless group memberships
+with matching groups from Authentik, including removing locally assigned groups
+that are absent from the claim. The provider's existing `profile` scope supplies
+the groups claim. Keep the local admin account outside this sync for recovery.
 
 The exporter uses this local admin account to access the Paperless API and
 exposes metrics to the cluster Prometheus through a ServiceMonitor. If the
