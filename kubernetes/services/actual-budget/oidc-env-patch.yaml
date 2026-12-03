@@ -1,0 +1,15 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: actual-budget-actualbudget
+spec:
+  template:
+    spec:
+      containers:
+        - name: actualbudget
+          env:
+            - name: ACTUAL_OPENID_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: actual-budget-oidc
+                  key: client-secret

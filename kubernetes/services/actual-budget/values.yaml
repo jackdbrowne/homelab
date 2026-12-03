@@ -17,23 +17,14 @@ login:
       name: actual-budget-oidc
       clientSecretKey: client-secret
 # The chart only emits its OIDC variables when ingress is enabled. Use the
-# Gateway API route and mount the secret directly until that restriction is fixed.
+# Gateway API route and inject the secret via a Deployment patch instead.
 extraEnvVars:
   ACTUAL_OPENID_DISCOVERY_URL: https://auth.brwn.network/application/o/actual-budget/
   ACTUAL_OPENID_CLIENT_ID: actual-budget
-  ACTUAL_OPENID_CLIENT_SECRET_FILE: /var/run/actual-oidc/client-secret
   ACTUAL_OPENID_SERVER_HOSTNAME: https://actual.brwn.network
   ACTUAL_OPENID_ENFORCE: "true"
   ACTUAL_USER_CREATION_MODE: login
   ACTUAL_TOKEN_EXPIRATION: openid-provider
-volumes:
-  - name: oidc-secret
-    secret:
-      secretName: actual-budget-oidc
-volumeMounts:
-  - name: oidc-secret
-    mountPath: /var/run/actual-oidc
-    readOnly: true
 resources:
   requests:
     cpu: 50m
