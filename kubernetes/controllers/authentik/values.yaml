@@ -8,8 +8,14 @@ global:
     - name: AUTHENTIK_POSTGRESQL__PASSWORD
       valueFrom:
         secretKeyRef:
-          name: authentik-credentials
+          name: authentik-db-app
           key: password
+
+authentik:
+  postgresql:
+    host: authentik-db-rw
+    name: authentik
+    user: authentik
 
 blueprints:
   configMaps:
@@ -45,6 +51,8 @@ worker:
       memory: 1Gi
 
 postgresql:
+  # Keep the source PostgreSQL running and managed during the cutover and
+  # rollback window. Remove it only in a separate, reviewed cleanup change.
   enabled: true
   auth:
     existingSecret: authentik-credentials
