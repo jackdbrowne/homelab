@@ -6,4 +6,4 @@ Budget data and the server database are stored on the Longhorn PVC. Configure an
 
 Prometheus discovers the Probe for HTTP availability. Actual does not expose a native Prometheus endpoint; Kubernetes workload metrics are collected by the existing monitoring stack. The probe does not test an authenticated login or budget synchronisation.
 
-The chart gates its built-in OIDC configuration on Ingress. The values mount the sealed secret and configure OIDC directly while using the cluster Gateway API. The two sealed secrets contain the same client secret and must be rotated together.
+The chart gates its built-in OIDC configuration on Ingress. The values mount the sealed secret and configure OIDC directly while using the cluster Gateway API. The Actual Budget sealed secret and the `ACTUAL_BUDGET_OIDC_CLIENT_SECRET` entry in Authentik’s existing SSO sealed secret contain the same client secret and must be rotated together.

@@ -10,7 +10,6 @@ resources:
   - sso-credentials-secret.yaml
   - postgres-cluster.yaml
   - postgres-podmonitor.yaml
-  - actual-budget-sso-secret.yaml
 
 configMapGenerator:
   - name: authentik-sso-blueprint

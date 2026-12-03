@@ -42,8 +42,6 @@ worker:
   envFrom:
     - secretRef:
         name: sso-client-credentials
-    - secretRef:
-        name: actual-budget-sso
   replicas: 1
   resources:
     requests:
