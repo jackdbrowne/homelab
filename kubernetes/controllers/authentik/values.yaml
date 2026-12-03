@@ -51,24 +51,4 @@ worker:
       memory: 1Gi
 
 postgresql:
-  # Keep the source PostgreSQL running and managed during the cutover and
-  # rollback window. Remove it only in a separate, reviewed cleanup change.
-  enabled: true
-  auth:
-    existingSecret: authentik-credentials
-  primary:
-    # Work around stacked AppArmor signal denials on Ubuntu 26.04/containerd.
-    # Remove once the node runtime provides a corrected AppArmor profile.
-    containerSecurityContext:
-      appArmorProfile:
-        type: Unconfined
-    persistence:
-      enabled: true
-      storageClass: longhorn
-      size: 8Gi
-    resources:
-      requests:
-        cpu: 100m
-        memory: 256Mi
-      limits:
-        memory: 512Mi
+  enabled: false

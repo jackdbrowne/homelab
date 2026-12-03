@@ -1,9 +1,16 @@
 # Authentik operations and recovery
 
-This deployment uses a single PostgreSQL instance. Longhorn replicas do not
-replace an off-cluster backup. Before enabling SSO for other services, choose
-an encrypted off-cluster backup destination and test a restore in isolation.
-No email recovery is configured.
+This deployment uses a single CloudNativePG PostgreSQL instance. Longhorn
+replicas do not replace an off-cluster backup. Configure recurring encrypted
+off-cluster backups and test a restore in isolation. No recurring database
+backup is configured by this component. No email recovery is configured.
+
+The `authentik-db` Cluster's `initdb` configuration creates an empty database
+when a cluster is created from scratch; Git alone cannot restore Authentik
+data. If the Cluster or its data volume is lost, stop Authentik and follow a
+tested recovery procedure using a database backup and the original secret key.
+Do not recreate the Cluster from this manifest and treat an empty database as
+a successful restore.
 
 ## Initial setup
 
@@ -15,13 +22,15 @@ both the named account and the emergency account. Do not put credentials in Git.
 ## Backup
 
 1. Record the chart version, PostgreSQL major version and backup date. Take a
-   consistent PostgreSQL logical dump using `pg_dump` as the authentik database
-   user. Stream the dump directly into an encryption tool; do not write an
+   consistent PostgreSQL logical dump from the `authentik-db` CNPG primary.
+   Stream the dump directly into an encryption tool; do not write an
    unencrypted dump to the repository or a shared filesystem.
 2. Back up the authentik secret key separately in an encrypted, access-controlled
    location. It must remain the same when restoring the database. Also retain
    the Sealed Secrets controller private key using the existing vault procedure;
    a SealedSecret alone cannot be decrypted without that controller key.
+   Preserve or be prepared to regenerate the CNPG application credentials used
+   by Authentik during recovery.
 3. Store encrypted backup copies outside the cluster and verify their integrity.
    Record the destination, encryption recovery method and operator access in a
    secure location outside the cluster. Never store encryption passwords in Git.
