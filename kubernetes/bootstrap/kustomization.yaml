@@ -24,3 +24,4 @@ resources:
   - metrics-server-app.yaml
   # Wave 6: Applications
   - grafana-app.yaml
+  - gitea-app.yaml
