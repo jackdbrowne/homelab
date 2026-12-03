@@ -8,12 +8,14 @@ resources:
   - longhorn-reference-grant.yaml
   - credentials-secret.yaml
   - sso-credentials-secret.yaml
+  - mealie-oidc-secret.yaml
   - postgres-cluster.yaml
   - postgres-podmonitor.yaml
 
 configMapGenerator:
   - name: authentik-sso-blueprint
     files:
+      - mealie-blueprint.yaml
       - actual-budget-blueprint.yaml
       - paperless-blueprint.yaml
       - gitea-blueprint.yaml
