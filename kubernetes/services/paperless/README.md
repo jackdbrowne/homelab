@@ -4,9 +4,9 @@ Paperless is available at https://paperless.brwn.network through the internal
 Gateway. Sign in with Authentik; newly created social accounts need permissions
 assigned by a Paperless administrator. The local `admin` account is retained
 for recovery. Authentik is manually synced during its database migration; sync
-the updated Authentik Application when that migration permits it, then restart
-the Authentik worker after the SSO Secret is reconciled so it reads the new
-environment variable. Verify the Paperless blueprint was applied. The local
+the updated Authentik Application when that migration permits it. The
+namespace-scoped Reloader restarts the worker when the SSO Secret changes;
+verify its rollout and that the Paperless blueprint was applied. The local
 administrator initial password is in the `paperless-credentials` Secret; store
 recovery credentials securely outside the cluster. Paperless only uses the
 bootstrap password when creating the account, so changing the Secret does not

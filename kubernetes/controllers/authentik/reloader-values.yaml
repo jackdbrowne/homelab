@@ -1,0 +1,19 @@
+reloader:
+  # Only the Authentik namespace needs this controller.
+  watchGlobally: false
+  reloadStrategy: annotations
+  reloadOnCreate: true
+  # Also reconcile existing Secrets when the controller starts or restarts.
+  syncAfterRestart: true
+  podMonitor:
+    enabled: true
+  deployment:
+    securityContext:
+      appArmorProfile:
+        type: Unconfined
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 128Mi

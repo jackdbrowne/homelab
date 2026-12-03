@@ -25,12 +25,21 @@ spec:
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true
+      - RespectIgnoreDifferences=true
     retry:
       limit: 5
       backoff:
         duration: 1m
         factor: 2
         maxDuration: 5m
+  # Reloader updates this pod-template annotation to trigger a rollout.
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: authentik-worker
+      namespace: authentik
+      jsonPointers:
+        - /spec/template/metadata/annotations/reloader.stakater.com~1last-reloaded-from
   info:
     - name: Description
       value: 'Authentik identity provider'
