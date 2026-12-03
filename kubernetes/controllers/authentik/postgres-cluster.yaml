@@ -28,18 +28,3 @@ spec:
     initdb:
       database: authentik
       owner: authentik
-      import:
-        type: microservice
-        databases:
-          - authentik
-        source:
-          externalCluster: authentik-legacy
-  externalClusters:
-    - name: authentik-legacy
-      connectionParameters:
-        host: authentik-postgresql.authentik.svc
-        dbname: authentik
-        user: authentik
-      password:
-        name: authentik-credentials
-        key: password
