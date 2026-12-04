@@ -3,8 +3,8 @@
 Argo CD deploys Gitea at https://gitea.brwn.network/ after the Authentik,
 CloudNativePG and Prometheus applications. Authentik currently requires a manual
 Argo CD sync to apply its Gitea provider and credentials before SSO can work.
-After the SealedSecret has reconciled, restart the Authentik worker so it loads
-the new environment variable and applies the blueprint. Authentik users can register on their first SSO login;
+After the SealedSecret changes, Reloader restarts the Authentik worker so it
+loads the new environment variable and applies the blueprint. Authentik users can register on their first SSO login;
 local self-registration is disabled. The `gitea_admin` local account is a
 recovery administrator and is not linked to an Authentik account automatically.
 Its initial password is in the `gitea-admin` Secret in the `gitea` namespace.

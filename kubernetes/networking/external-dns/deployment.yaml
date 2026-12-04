@@ -2,6 +2,8 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: external-dns-pihole
+  annotations:
+    secret.reloader.stakater.com/reload: pihole-password
   labels:
     app: external-dns
 spec:
