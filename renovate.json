@@ -4,6 +4,9 @@
     "config:recommended",
     "workarounds:k3sKubernetesVersioning"
   ],
+  "major": {
+    "dependencyDashboardApproval": true
+  },
   "kubernetes": {
     "managerFilePatterns": [
       "/kubernetes/.*\\.ya?ml$/"
