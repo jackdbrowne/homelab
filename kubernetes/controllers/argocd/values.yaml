@@ -19,6 +19,10 @@ configs:
       clientSecret: $authentik-oidc:client-secret
       requestedScopes: [openid, profile, email]
     kustomize.buildOptions: "--enable-helm"
+    # Reloader owns this rollout marker on Deployment pod templates.
+    resource.customizations.ignoreDifferences.apps_Deployment: |
+      jsonPointers:
+        - /spec/template/metadata/annotations/reloader.stakater.com~1last-reloaded-from
     resource.customizations.health.argoproj.io_Application: |
       hs = {}
       hs.status = "Progressing"

@@ -17,13 +17,6 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: authentik
-  # Preserve Reloader's rollout marker during comparison and sync.
-  ignoreDifferences:
-    - group: apps
-      kind: Deployment
-      name: authentik-worker
-      jsonPointers:
-        - /spec/template/metadata/annotations/reloader.stakater.com~1last-reloaded-from
   syncPolicy:
     automated:
       prune: true

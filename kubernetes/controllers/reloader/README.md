@@ -7,8 +7,9 @@ respective OIDC or Pi-hole Secrets. The existing Sealed Secrets controller
 annotation also opts it in for changes to its referenced resources. Reloads
 restart single-replica workloads and can briefly interrupt service.
 
-Reloader uses a pod-template annotation for rollouts. The corresponding Argo CD
-Applications ignore that one annotation and preserve it on sync. Changes made
+Reloader uses a pod-template annotation for rollouts. Argo CD ignores that
+annotation on Deployments centrally, and opted-in Applications preserve it on
+sync with `RespectIgnoreDifferences=true`. Changes made
 while Reloader is unavailable are not replayed on restart; check the affected
 workload and restart it manually if necessary. Initial Secret creation does not
 trigger a reload. Coordinate OIDC credentials on both the provider and client
