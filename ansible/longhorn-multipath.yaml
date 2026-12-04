@@ -1,0 +1,41 @@
+---
+- name: Exclude Longhorn iSCSI devices from multipath
+  hosts: pve-k3s-01:pve-k3s-02
+  become: true
+  gather_facts: false
+  serial: 1
+
+  pre_tasks:
+    - name: Collect service state
+      ansible.builtin.service_facts:
+
+    - name: Require a running multipath daemon
+      ansible.builtin.assert:
+        that:
+          - "'multipathd.service' in ansible_facts.services"
+          - "ansible_facts.services['multipathd.service'].state == 'running'"
+        fail_msg: Check multipath configuration and service state before proceeding.
+
+  tasks:
+    - name: Exclude Longhorn V1 iSCSI target devices
+      ansible.builtin.blockinfile:
+        path: /etc/multipath.conf
+        create: true
+        owner: root
+        group: root
+        mode: '0644'
+        marker: '# {mark} ANSIBLE MANAGED LONGHORN BLACKLIST'
+        block: |
+          blacklist {
+              device {
+                  vendor "^IET[[:space:]]*$"
+                  product "^VIRTUAL-DISK[[:space:]]*$"
+              }
+          }
+      notify: Reload multipath configuration
+
+  handlers:
+    - name: Reload multipath configuration
+      ansible.builtin.systemd_service:
+        name: multipathd.service
+        state: reloaded
