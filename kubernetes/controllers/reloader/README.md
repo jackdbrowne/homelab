@@ -6,10 +6,11 @@ Actual Budget, Grafana and External DNS also consume their respective OIDC or
 Pi-hole Secrets. Reloads restart single-replica workloads and can briefly
 interrupt service.
 
-The `kube-system` namespace is excluded: Cilium manages its own configuration
-rollouts, and CoreDNS uses its reload plugin. Jobs and CronJobs are excluded so
-configuration changes cannot recreate a Job or start a scheduled task early.
-Prometheus is opted out because its operator reloads configuration in place.
+The `kube-system` and `prometheus` namespaces are excluded: Cilium manages its
+own configuration rollouts, CoreDNS uses its reload plugin, and Prometheus and
+its operator reload their configuration and serving certificates in place. Jobs
+and CronJobs are excluded so configuration changes cannot recreate a Job or
+start a scheduled task early.
 Other operator-managed and storage workloads remain eligible; validate their
 rotation and availability behavior before relying on automatic reloads.
 

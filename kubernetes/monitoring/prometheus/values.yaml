@@ -112,10 +112,6 @@ prometheus:
   ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#prometheusspec
   ##
   prometheusSpec:
-    # Prometheus Operator already reloads its generated configuration in place.
-    podMetadata:
-      annotations:
-        reloader.stakater.com/auto: "false"
     # Don't add release label to selectors
     ruleSelectorNilUsesHelmValues: false
     serviceMonitorSelectorNilUsesHelmValues: false

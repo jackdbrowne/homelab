@@ -1,7 +1,7 @@
 reloader:
   autoReloadAll: true
-  # Cilium manages its own rollouts and CoreDNS reloads its Corefile itself.
-  ignoreNamespaces: kube-system
+  # Cilium, CoreDNS and Prometheus manage their own configuration reloads.
+  ignoreNamespaces: kube-system,prometheus
   # Batch jobs should not be recreated or run early on configuration changes.
   ignoreJobs: true
   ignoreCronJobs: true
