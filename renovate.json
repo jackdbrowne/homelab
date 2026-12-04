@@ -1,0 +1,84 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "workarounds:k3sKubernetesVersioning"
+  ],
+  "major": {
+    "dependencyDashboardApproval": true
+  },
+  "kubernetes": {
+    "managerFilePatterns": [
+      "/kubernetes/.*\\.ya?ml$/"
+    ]
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/ansible/roles/helm/defaults/main\\.yaml$/"
+      ],
+      "matchStrings": [
+        "helm_version: (?<currentValue>\\S+)"
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "helm/helm"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/ansible/roles/k3s_prereq/defaults/main\\.yaml$/"
+      ],
+      "matchStrings": [
+        "k3s_version: (?<currentValue>\\S+)"
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "k3s-io/k3s"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/ansible/roles/cilium/defaults/main\\.yaml$/"
+      ],
+      "matchStrings": [
+        "cilium_cli_version: (?<currentValue>\\S+)"
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "cilium/cilium-cli"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/ansible/roles/cilium/defaults/main\\.yaml$/"
+      ],
+      "matchStrings": [
+        "gateway_api_version: (?<currentValue>\\S+)"
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "kubernetes-sigs/gateway-api"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/ansible/roles/k3s_server/templates/kube-vip\\.(ds|pod)\\.yaml\\.j2$/"
+      ],
+      "matchStrings": [
+        "image: ghcr\\.io/kube-vip/kube-vip:(?<currentValue>v[0-9][^\\s]*)",
+        "app\\.kubernetes\\.io/version: (?<currentValue>v[0-9][^\\s]*)"
+      ],
+      "datasourceTemplate": "docker",
+      "depNameTemplate": "ghcr.io/kube-vip/kube-vip"
+    }
+  ],
+  "packageRules": [
+    {
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "ghcr.io/kube-vip/kube-vip"
+      ],
+      "groupName": "kube-vip"
+    }
+  ]
+}
