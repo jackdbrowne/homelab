@@ -1,0 +1,46 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: homepage-config
+data:
+  settings.yaml: |
+    title: Homelab
+    headerStyle: clean
+  kubernetes.yaml: |
+    mode: disable
+  bookmarks.yaml: |
+    []
+  widgets.yaml: |
+    - search:
+        provider: duckduckgo
+        target: _blank
+  services.yaml: |
+    - Services:
+        - Actual Budget:
+            href: https://actual.brwn.network
+            icon: actual-budget.png
+        - Gitea:
+            href: https://gitea.brwn.network
+            icon: gitea.png
+        - Mealie:
+            href: https://mealie.brwn.network
+            icon: mealie.png
+        - Paperless-ngx:
+            href: https://paperless.brwn.network
+            icon: paperless-ngx.png
+    - Infrastructure:
+        - Argo CD:
+            href: https://argocd.brwn.network
+            icon: argo-cd.png
+        - Authentik:
+            href: https://auth.brwn.network
+            icon: authentik.png
+        - Grafana:
+            href: https://grafana.brwn.network
+            icon: grafana.png
+        - Longhorn:
+            href: https://longhorn.brwn.network
+            icon: longhorn.png
+        - Prometheus:
+            href: https://prometheus.brwn.network
+            icon: prometheus.png

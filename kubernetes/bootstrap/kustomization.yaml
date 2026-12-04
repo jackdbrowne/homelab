@@ -36,3 +36,4 @@ resources:
   - it-tools-app.yaml
   - scanservjs-app.yaml
   - unifi-app.yaml
+  - homepage-app.yaml
