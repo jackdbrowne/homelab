@@ -28,3 +28,4 @@ resources:
   - gitea-app.yaml
   - paperless-app.yaml
   - actual-budget-app.yaml
+  - mealie-app.yaml
