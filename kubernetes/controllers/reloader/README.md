@@ -9,6 +9,7 @@ interrupt service.
 The `kube-system` namespace is excluded: Cilium manages its own configuration
 rollouts, and CoreDNS uses its reload plugin. Jobs and CronJobs are excluded so
 configuration changes cannot recreate a Job or start a scheduled task early.
+Prometheus is opted out because its operator reloads configuration in place.
 Other operator-managed and storage workloads remain eligible; validate their
 rotation and availability behavior before relying on automatic reloads.
 
