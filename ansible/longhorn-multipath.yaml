@@ -1,41 +1,48 @@
 ---
-- name: Exclude Longhorn iSCSI devices from multipath
+- name: Disable unused multipath on K3s storage VMs
   hosts: pve-k3s-01:pve-k3s-02
   become: true
   gather_facts: false
   serial: 1
+  vars:
+    multipath_allow_existing_maps: false
 
   pre_tasks:
-    - name: Collect service state
-      ansible.builtin.service_facts:
+    - name: Find active multipath device maps
+      ansible.builtin.shell: |
+        for device in /sys/class/block/dm-*; do
+          [ -r "$device/dm/uuid" ] || continue
+          read -r uuid < "$device/dm/uuid"
+          case "$uuid" in
+            mpath-*) cat "$device/dm/name" ;;
+          esac
+        done
+      args:
+        executable: /bin/sh
+      check_mode: false
+      changed_when: false
+      register: multipath_maps
 
-    - name: Require a running multipath daemon
+    - name: Require explicit acknowledgement of existing maps
       ansible.builtin.assert:
         that:
-          - "'multipathd.service' in ansible_facts.services"
-          - "ansible_facts.services['multipathd.service'].state == 'running'"
-        fail_msg: Check multipath configuration and service state before proceeding.
+          - multipath_maps.stdout_lines | length == 0 or multipath_allow_existing_maps | bool
+        fail_msg: >-
+          Multipath maps exist: {{ multipath_maps.stdout_lines | join(', ') }}.
+          Check their devices and users before explicitly allowing existing maps.
+          See LONGHORN-MULTIPATH.md.
 
   tasks:
-    - name: Exclude Longhorn V1 iSCSI target devices
-      ansible.builtin.blockinfile:
-        path: /etc/multipath.conf
-        create: true
-        owner: root
-        group: root
-        mode: '0644'
-        marker: '# {mark} ANSIBLE MANAGED LONGHORN BLACKLIST'
-        block: |
-          blacklist {
-              device {
-                  vendor "^IET[[:space:]]*$"
-                  product "^VIRTUAL-DISK[[:space:]]*$"
-              }
-          }
-      notify: Reload multipath configuration
+    - name: Stop and mask the multipath activation socket
+      ansible.builtin.systemd_service:
+        name: multipathd.socket
+        enabled: false
+        masked: true
+        state: stopped
 
-  handlers:
-    - name: Reload multipath configuration
+    - name: Stop and mask the multipath daemon
       ansible.builtin.systemd_service:
         name: multipathd.service
-        state: reloaded
+        enabled: false
+        masked: true
+        state: stopped
