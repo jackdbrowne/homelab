@@ -8,11 +8,11 @@ annotation also opts it in for changes to its referenced resources. Reloads
 restart single-replica workloads and can briefly interrupt service.
 
 Reloader uses a pod-template annotation for rollouts. Argo CD ignores that
-annotation on Deployments centrally; server-side apply is expected to preserve
-the marker owned by Reloader. After deployment, verify that it survives an
-unrelated sync. Changes made while Reloader is unavailable are not replayed on
-restart; check the affected
-workload and restart it manually if necessary. Initial Secret creation does not
+annotation on Deployments, StatefulSets and DaemonSets centrally; server-side
+apply is expected to preserve the marker owned by Reloader. After deployment,
+verify that it survives an unrelated sync. Changes made while Reloader is
+unavailable are not replayed on restart; check the affected workload and
+restart it manually if necessary. Initial Secret creation does not
 trigger a reload. Coordinate OIDC credentials on both the provider and client
 sides when rotating them; restarting alone does not coordinate the change.
 
