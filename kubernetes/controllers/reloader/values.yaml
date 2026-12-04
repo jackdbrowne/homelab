@@ -1,0 +1,19 @@
+reloader:
+  autoReloadAll: true
+  # Cilium, CoreDNS and Prometheus manage their own configuration reloads.
+  ignoreNamespaces: kube-system,prometheus
+  # Batch jobs should not be recreated or run early on configuration changes.
+  ignoreJobs: true
+  ignoreCronJobs: true
+  # A single pod-template annotation keeps Argo CD's ignore rule narrow.
+  reloadStrategy: annotations
+  enableMetricsByNamespace: true
+  podMonitor:
+    enabled: true
+  deployment:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 128Mi
+      limits:
+        memory: 256Mi
