@@ -42,8 +42,6 @@ worker:
   envFrom:
     - secretRef:
         name: sso-client-credentials
-    - secretRef:
-        name: mealie-oidc
   replicas: 1
   resources:
     requests:
