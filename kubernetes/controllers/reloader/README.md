@@ -7,6 +7,11 @@ respective OIDC or Pi-hole Secrets. The existing Sealed Secrets controller
 annotation also opts it in for changes to its referenced resources. Reloads
 restart single-replica workloads and can briefly interrupt service.
 
+The chart creates a PodMonitor and exposes reload counts by namespace. Grafana
+discovers the Reloader dashboard from the labeled ConfigMap. After deployment,
+check that the Reloader target is up in Prometheus; reload metrics record
+controller actions and do not confirm that applications consumed new settings.
+
 Reloader uses a pod-template annotation for rollouts. Argo CD ignores that
 annotation on Deployments, StatefulSets and DaemonSets centrally; server-side
 apply is expected to preserve the marker owned by Reloader. After deployment,

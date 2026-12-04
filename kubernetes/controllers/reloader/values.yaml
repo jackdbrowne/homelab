@@ -1,6 +1,9 @@
 reloader:
   # A single pod-template annotation keeps Argo CD's ignore rule narrow.
   reloadStrategy: annotations
+  enableMetricsByNamespace: true
+  podMonitor:
+    enabled: true
   deployment:
     resources:
       requests:

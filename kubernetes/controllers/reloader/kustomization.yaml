@@ -5,6 +5,15 @@ namespace: reloader
 resources:
   - namespace.yaml
 
+configMapGenerator:
+  - name: reloader-grafana-dashboard
+    files:
+      - reloader-dashboard.json
+    options:
+      labels:
+        grafana_dashboard: "1"
+      disableNameSuffixHash: true
+
 helmCharts:
   - name: reloader
     repo: https://stakater.github.io/stakater-charts
