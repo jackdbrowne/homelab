@@ -1,4 +1,10 @@
 reloader:
+  autoReloadAll: true
+  # Cilium manages its own rollouts and CoreDNS reloads its Corefile itself.
+  ignoreNamespaces: kube-system
+  # Batch jobs should not be recreated or run early on configuration changes.
+  ignoreJobs: true
+  ignoreCronJobs: true
   # A single pod-template annotation keeps Argo CD's ignore rule narrow.
   reloadStrategy: annotations
   enableMetricsByNamespace: true

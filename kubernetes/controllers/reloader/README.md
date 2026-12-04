@@ -1,11 +1,17 @@
 # Reloader
 
-Reloader watches Secret and ConfigMap changes cluster-wide, but only restarts
-workloads with an opt-in annotation. The Authentik worker watches
-`sso-client-credentials`; Actual Budget, Grafana and External DNS watch their
-respective OIDC or Pi-hole Secrets. The existing Sealed Secrets controller
-annotation also opts it in for changes to its referenced resources. Reloads
-restart single-replica workloads and can briefly interrupt service.
+Reloader automatically reloads eligible workloads when their referenced Secrets
+or ConfigMaps change. The Authentik worker watches `sso-client-credentials`;
+Actual Budget, Grafana and External DNS also consume their respective OIDC or
+Pi-hole Secrets. Reloads restart single-replica workloads and can briefly
+interrupt service. Named resource annotations do not restrict global auto reload
+to those resources.
+
+The `kube-system` namespace is excluded: Cilium manages its own configuration
+rollouts, and CoreDNS uses its reload plugin. Jobs and CronJobs are excluded so
+configuration changes cannot recreate a Job or start a scheduled task early.
+Other operator-managed and storage workloads remain eligible; validate their
+rotation and availability behavior before relying on automatic reloads.
 
 The chart creates a PodMonitor and exposes reload counts by namespace. Grafana
 discovers the Reloader dashboard from the labeled ConfigMap. After deployment,
@@ -21,10 +27,8 @@ restart it manually if necessary. Initial Secret creation does not
 trigger a reload. Coordinate OIDC credentials on both the provider and client
 sides when rotating them; restarting alone does not coordinate the change.
 
-Other candidates need application-specific handling: Gitea's OAuth provider and
-bootstrap administrator credentials are persisted by its setup, Paperless and
-Valkey share credentials that must stay coordinated, and database and Authentik
-secret keys require coordinated rotation. Argo CD and cert-manager have their
-own Secret handling. Avoid blanket restarts of these or of generated database
-workloads without a tested rotation procedure. Authentik's mounted blueprint
-ConfigMap is managed by its blueprint watcher, so it is not included here.
+Credential rotation still needs application-specific handling: Gitea's OAuth
+provider and bootstrap administrator credentials are persisted by its setup,
+Paperless and Valkey share credentials that must stay coordinated, and database
+and Authentik secret keys require coordinated rotation. A restart does not make
+these rotations safe or synchronize their dependent services.
