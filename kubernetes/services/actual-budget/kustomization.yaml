@@ -8,18 +8,6 @@ resources:
   - oidc-secret.yaml
 
 patches:
-  - target:
-      group: apps
-      version: v1
-      kind: Deployment
-      name: actual-budget-actualbudget
-    patch: |-
-      apiVersion: apps/v1
-      kind: Deployment
-      metadata:
-        name: actual-budget-actualbudget
-        annotations:
-          secret.reloader.stakater.com/reload: actual-budget-oidc
   - path: oidc-env-patch.yaml
 
 helmCharts:

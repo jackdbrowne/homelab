@@ -8,20 +8,6 @@ resources:
   - grafana-credentials-secret.yaml
   - oidc-secret.yaml
 
-patches:
-  - target:
-      group: apps
-      version: v1
-      kind: Deployment
-      name: grafana
-    patch: |-
-      apiVersion: apps/v1
-      kind: Deployment
-      metadata:
-        name: grafana
-        annotations:
-          secret.reloader.stakater.com/reload: authentik-oidc
-
 helmCharts:
   - name: grafana
     repo: https://grafana-community.github.io/helm-charts

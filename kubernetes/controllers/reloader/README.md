@@ -4,8 +4,7 @@ Reloader automatically reloads eligible workloads when their referenced Secrets
 or ConfigMaps change. The Authentik worker watches `sso-client-credentials`;
 Actual Budget, Grafana and External DNS also consume their respective OIDC or
 Pi-hole Secrets. Reloads restart single-replica workloads and can briefly
-interrupt service. Named resource annotations do not restrict global auto reload
-to those resources.
+interrupt service.
 
 The `kube-system` namespace is excluded: Cilium manages its own configuration
 rollouts, and CoreDNS uses its reload plugin. Jobs and CronJobs are excluded so
