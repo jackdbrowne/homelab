@@ -1,4 +1,4 @@
 ---
-cilium_cli_version: v0.20.2
+cilium_cli_version: v0.20.3
 gateway_api_version: v1.7.0
 k3s_server_api_port: 6443
