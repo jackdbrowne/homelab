@@ -1,0 +1,20 @@
+apiVersion: traefik.io/v1alpha1
+kind: ServersTransport
+metadata:
+  name: unifi
+spec:
+  # The UniFi console uses a self-signed certificate.
+  insecureSkipVerify: true
+---
+apiVersion: traefik.io/v1alpha1
+kind: TraefikService
+metadata:
+  name: unifi
+spec:
+  weighted:
+    services:
+      - name: unifi
+        kind: Service
+        port: 443
+        scheme: https
+        serversTransport: unifi
