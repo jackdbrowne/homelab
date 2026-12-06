@@ -14,6 +14,7 @@ metadata:
   name: unifi
   labels:
     kubernetes.io/service-name: unifi
+    brwn.network/argocd-endpointslice: unifi
 addressType: IPv4
 ports:
   - name: https
