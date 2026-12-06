@@ -17,7 +17,7 @@ configMapGenerator:
 helmCharts:
   - name: reloader
     repo: https://stakater.github.io/stakater-charts
-    version: 2.2.18
+    version: 2.2.21
     releaseName: reloader
     namespace: reloader
     valuesFile: values.yaml
