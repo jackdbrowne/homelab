@@ -30,3 +30,4 @@ resources:
   - actual-budget-app.yaml
   - mealie-app.yaml
   - it-tools-app.yaml
+  - unifi-app.yaml
