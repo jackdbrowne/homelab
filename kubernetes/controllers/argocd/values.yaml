@@ -19,6 +19,61 @@ configs:
       clientSecret: $authentik-oidc:client-secret
       requestedScopes: [openid, profile, email]
     kustomize.buildOptions: "--enable-helm"
+    # Keep the chart's default exclusions except EndpointSlice; the selector
+    # below limits discovery to explicitly opted-in endpoints.
+    resource.exclusions: |
+      - apiGroups:
+          - ''
+        kinds:
+          - Endpoints
+      - apiGroups:
+          - coordination.k8s.io
+        kinds:
+          - Lease
+      - apiGroups:
+          - authentication.k8s.io
+          - authorization.k8s.io
+        kinds:
+          - SelfSubjectReview
+          - TokenReview
+          - LocalSubjectAccessReview
+          - SelfSubjectAccessReview
+          - SelfSubjectRulesReview
+          - SubjectAccessReview
+      - apiGroups:
+          - certificates.k8s.io
+        kinds:
+          - CertificateSigningRequest
+      - apiGroups:
+          - cert-manager.io
+        kinds:
+          - CertificateRequest
+      - apiGroups:
+          - cilium.io
+        kinds:
+          - CiliumIdentity
+          - CiliumEndpoint
+          - CiliumEndpointSlice
+      - apiGroups:
+          - kyverno.io
+          - reports.kyverno.io
+          - wgpolicyk8s.io
+        kinds:
+          - PolicyReport
+          - ClusterPolicyReport
+          - EphemeralReport
+          - ClusterEphemeralReport
+          - AdmissionReport
+          - ClusterAdmissionReport
+          - BackgroundScanReport
+          - ClusterBackgroundScanReport
+          - UpdateRequest
+    resource.selectors: |
+      - apiGroups:
+          - discovery.k8s.io
+        kinds:
+          - EndpointSlice
+        selector: brwn.network/argocd-managed=true
     # Reloader owns this rollout marker on workload pod templates.
     resource.customizations.ignoreDifferences.apps_Deployment: |
       jsonPointers:
