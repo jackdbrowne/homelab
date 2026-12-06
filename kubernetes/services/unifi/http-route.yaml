@@ -18,4 +18,4 @@ spec:
       backendRefs:
         - group: traefik.io
           kind: TraefikService
-          name: unifi-unifi@kubernetescrd
+          name: unifi
