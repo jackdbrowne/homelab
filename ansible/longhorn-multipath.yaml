@@ -1,48 +1,12 @@
 ---
-- name: Disable unused multipath on K3s storage VMs
+- name: Disable unused multipath on opted-in K3s storage VMs
   hosts: pve-k3s-01:pve-k3s-02
   become: true
   gather_facts: false
   serial: 1
-  vars:
-    multipath_allow_existing_maps: false
-
-  pre_tasks:
-    - name: Find active multipath device maps
-      ansible.builtin.shell: |
-        for device in /sys/class/block/dm-*; do
-          [ -r "$device/dm/uuid" ] || continue
-          read -r uuid < "$device/dm/uuid"
-          case "$uuid" in
-            mpath-*) cat "$device/dm/name" ;;
-          esac
-        done
-      args:
-        executable: /bin/sh
-      check_mode: false
-      changed_when: false
-      register: multipath_maps
-
-    - name: Require explicit acknowledgement of existing maps
-      ansible.builtin.assert:
-        that:
-          - multipath_maps.stdout_lines | length == 0 or multipath_allow_existing_maps | bool
-        fail_msg: >-
-          Multipath maps exist: {{ multipath_maps.stdout_lines | join(', ') }}.
-          Check their devices and users before explicitly allowing existing maps.
-          See LONGHORN-MULTIPATH.md.
-
   tasks:
-    - name: Stop and mask the multipath activation socket
-      ansible.builtin.systemd_service:
-        name: multipathd.socket
-        enabled: false
-        masked: true
-        state: stopped
-
-    - name: Stop and mask the multipath daemon
-      ansible.builtin.systemd_service:
-        name: multipathd.service
-        enabled: false
-        masked: true
-        state: stopped
+    - name: Apply cluster role multipath tasks
+      ansible.builtin.import_role:
+        name: cluster
+        tasks_from: multipath.yaml
+      when: disable_multipath | bool

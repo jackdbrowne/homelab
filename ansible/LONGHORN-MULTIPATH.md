@@ -10,9 +10,11 @@ are not targeted by this playbook.
 Before applying, inspect the current maps, storage and dependencies on each VM
 with `multipath -ll`, `lsblk`, and `lsof`. Confirm that multipath is not needed,
 that backups are recoverable, and schedule a maintenance window. Stopping the
-daemon or removing a map that is in use can disrupt storage. The playbook runs
-serially on the two named VMs and stops, disables and masks both the service
-and its activation socket. It does not remove packages, maps or volumes, or
+daemon or removing a map that is in use can disrupt storage. The `cluster` role disables multipath only on inventory hosts with
+`disable_multipath: true`; the two K3s storage VMs are opted in. The targeted
+playbook uses those same role tasks, running serially on the two named VMs,
+and stops, disables and masks both the service and its activation socket.
+Absent units are skipped. It does not remove packages, maps or volumes, or
 change configuration on Proxmox.
 
 From `ansible/`, preview and then run the targeted playbook:
