@@ -22,7 +22,7 @@ spec:
       enableServiceLinks: false
       containers:
         - name: app
-          image: ghcr.io/mealie-recipes/mealie:v3.29.0
+          image: ghcr.io/mealie-recipes/mealie:v3.32.0
           env:
             - name: BASE_URL
               value: https://mealie.brwn.network
