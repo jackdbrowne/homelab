@@ -15,9 +15,9 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/name: traefik
-              app.kubernetes.io/instance: public-traefik-traefik
+              app.kubernetes.io/instance: traefik-traefik
       ports:
-        - {protocol: TCP, port: 8000}
+        - {protocol: TCP, port: 8082}
     - to:
         - namespaceSelector:
             matchLabels:
