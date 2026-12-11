@@ -42,6 +42,8 @@ worker:
   envFrom:
     - secretRef:
         name: sso-client-credentials
+    - secretRef:
+        name: vikunja-oidc
   replicas: 1
   resources:
     requests:

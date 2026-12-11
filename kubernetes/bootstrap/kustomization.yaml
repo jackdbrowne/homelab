@@ -29,5 +29,6 @@ resources:
   - paperless-app.yaml
   - actual-budget-app.yaml
   - mealie-app.yaml
+  - vikunja-app.yaml
   - it-tools-app.yaml
   - unifi-app.yaml

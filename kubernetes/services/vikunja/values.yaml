@@ -1,0 +1,44 @@
+vikunja:
+  # SQLite must have only one writer during upgrades.
+  strategy:
+    type: Recreate
+  ingress:
+    main:
+      enabled: false
+  persistence:
+    data:
+      existingClaim: vikunja-files
+    database:
+      existingClaim: vikunja-database
+  configMaps:
+    config:
+      data:
+        config.yml: |
+          service:
+            publicurl: https://vikunja.brwn.network
+            enableregistration: false
+          auth:
+            local:
+              enabled: false
+            openid:
+              enabled: true
+              providers:
+                authentik:
+                  name: Authentik
+                  authurl: https://auth.brwn.network/application/o/vikunja/
+                  clientid: vikunja
+                  scope: openid profile email
+          metrics:
+            enabled: true
+  env:
+    VIKUNJA_AUTH_OPENID_PROVIDERS_AUTHENTIK_CLIENTSECRET:
+      valueFrom:
+        secretKeyRef:
+          name: vikunja-oidc
+          key: client-secret
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
