@@ -2,6 +2,8 @@ apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
   name: traefik-gateway-public
+  annotations:
+    external-dns.alpha.kubernetes.io/target: 61169ab8-1666-4c7c-b64c-6b78de67ffa5.cfargotunnel.com
 spec:
   gatewayClassName: traefik
   listeners:
