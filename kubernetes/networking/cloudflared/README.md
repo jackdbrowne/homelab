@@ -14,16 +14,27 @@ application. Its HTTPS listener uses the existing wildcard certificate and
 accepts explicitly attached HTTPRoutes from any namespace. The internal and
 public Gateways share the same Traefik deployment.
 
-Configure published application routes in Cloudflare to use:
+Configure a wildcard published application route in Cloudflare to use:
 
+- Hostname: `*.brwn.network`
 - Service URL: `https://traefik-public.traefik.svc.cluster.local:443`
-- Origin Server Name: the public hostname of the application
+- Match SNI to host: enabled
 - TLS certificate verification: enabled
 - HTTP Host header: the original public hostname
 
-The Origin Server Name must match the wildcard certificate, rather than the
-Kubernetes Service name. Cloudflare manages public DNS for published routes;
-the existing Pi-hole ExternalDNS instance manages internal DNS separately.
+Matching SNI to the request hostname verifies the wildcard certificate for each
+application without using the Kubernetes Service name as the certificate name.
+The Cloudflare ExternalDNS instance manages proxied DNS records for HTTPRoutes
+attached to the public Gateway. The Pi-hole ExternalDNS instance manages
+internal DNS separately. The Cloudflare instance requires the
+`cloudflare-external-dns` Secret in the `external-dns` namespace with an
+`api-token` key. Both instances use an upsert-only policy, so removing a route
+does not automatically delete its DNS record.
+
+Cloudflare may create a wildcard DNS record when the wildcard tunnel route is
+added. If retained, it can resolve matching hostnames even without individual
+ExternalDNS records; the public Gateway's routes determine which services
+receive traffic.
 
 The connector's network policy permits DNS, Cloudflare egress and the public
 Traefik entrypoint. Cloudflare connectivity uses outbound port 7844 over TCP or
