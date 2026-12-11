@@ -6,8 +6,15 @@ spec:
   gatewayClassName: traefik
   listeners:
     - name: web
-      protocol: HTTP
+      protocol: HTTPS
       port: 8082
+      hostname: "*.brwn.network"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - group: ""
+            kind: Secret
+            name: wildcard-brwn-network-cert
       allowedRoutes:
         namespaces:
           from: Selector

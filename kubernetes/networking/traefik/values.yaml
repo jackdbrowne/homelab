@@ -62,6 +62,8 @@ ports:
       default: false
       public: true
     http:
+      tls:
+        enabled: true
       sanitizePath: true
       encodedCharacters:
         allowEncodedSlash: false

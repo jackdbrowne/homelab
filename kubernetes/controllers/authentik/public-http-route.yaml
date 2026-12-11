@@ -35,12 +35,6 @@ spec:
         - path:
             type: PathPrefix
             value: /static
-      filters:
-        - type: RequestHeaderModifier
-          requestHeaderModifier:
-            set:
-              - name: X-Forwarded-Proto
-                value: https
       backendRefs:
         - name: authentik-server
           port: 80

@@ -10,6 +10,12 @@ both; Prometheus continues to scrape its Service inside the cluster. A separate
 public Authentik route permits only selected login paths. The connector's
 network policy permits the public entrypoint, DNS and Cloudflare egress.
 
+The public Gateway terminates HTTPS using the existing
+`wildcard-brwn-network-cert` Secret in the Traefik namespace. It is managed by
+cert-manager through the internal Gateway; the public Gateway deliberately does
+not create a second Certificate for the same Secret. Both Gateways depend on
+that Certificate and its renewal.
+
 The public Gateway accepts routes only from namespaces labeled for public
 routes; the routes must also explicitly reference it. Both Gateways share a
 Traefik controller and pods, so they are not separate fault or security domains.
@@ -46,13 +52,16 @@ controller's private sealing key is required to recover the encrypted secret.
 Once the origin is deployed and ready, add exactly these two published
 application routes to the remotely managed tunnel:
 
-| Public hostname | Service URL |
-| --- | --- |
-| `vikunja.brwn.network` | `http://traefik-public.traefik.svc.cluster.local:8082` |
-| `auth.brwn.network` | `http://traefik-public.traefik.svc.cluster.local:8082` |
+| Public hostname | Service URL | Origin Server Name |
+| --- | --- | --- |
+| `vikunja.brwn.network` | `https://traefik-public.traefik.svc.cluster.local:8082` | `vikunja.brwn.network` |
+| `auth.brwn.network` | `https://traefik-public.traefik.svc.cluster.local:8082` | `auth.brwn.network` |
 
-These service URLs use HTTP inside the cluster; the tunnel and public edge use
-TLS. Configure HTTPS redirection at Cloudflare. Do not point the tunnel at the
+Set each route's **Origin Server Name** as shown so `cloudflared` verifies the
+wildcard certificate against the requested hostname instead of the Kubernetes
+Service name. Keep **No TLS Verify** disabled, and keep the original HTTP Host
+header so Traefik selects the correct route. Configure HTTPS redirection at
+Cloudflare. Do not point the tunnel at the
 internal Traefik Service. Cloudflare manages public DNS separately from the
 existing Pi-hole records. The tunnel requires outbound TCP or UDP port 7844
 and may use TCP 443; it does not require router port forwarding.
@@ -69,15 +78,15 @@ From a LAN client, use the assigned address and the intended hostname to test
 the public Gateway without changing DNS (replace `<LAN-IP>`):
 
 ```sh
-curl -i --resolve vikunja.brwn.network:8082:<LAN-IP> http://vikunja.brwn.network:8082/
-curl -i --resolve vikunja.brwn.network:8082:<LAN-IP> http://vikunja.brwn.network:8082/api/v1/metrics
-curl -i --resolve auth.brwn.network:8082:<LAN-IP> http://auth.brwn.network:8082/if/admin/
+curl -i --resolve vikunja.brwn.network:8082:<LAN-IP> https://vikunja.brwn.network:8082/
+curl -i --resolve vikunja.brwn.network:8082:<LAN-IP> https://vikunja.brwn.network:8082/api/v1/metrics
+curl -i --resolve auth.brwn.network:8082:<LAN-IP> https://auth.brwn.network:8082/if/admin/
 ```
 
 The first request should reach Vikunja. The other two must not reach their
-respective backends. The listener currently uses HTTP, so do not submit login
-credentials over this direct LAN connection. Test the complete login through
-the HTTPS Cloudflare hostname after configuring the tunnel.
+respective backends. Do not use `-k`: the commands must verify the certificate.
+Test the complete login through the standard HTTPS hostname after configuring
+the tunnel; direct requests on port 8082 may redirect to standard HTTPS URLs.
 
 ## Verify before relying on public access
 
