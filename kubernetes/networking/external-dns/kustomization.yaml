@@ -12,7 +12,5 @@ resources:
   - namespace.yaml
   - rbac.yaml
   - pihole-password-secret.yaml
-  - cloudflare-token-secret.yaml
   - deployment.yaml
-  - cloudflare-deployment.yaml
   - pod-monitor.yaml

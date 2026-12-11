@@ -18,7 +18,6 @@ resources:
   - prometheus-app.yaml
   # Wave 4: Infrastructure and database operator
   - external-dns-app.yaml
-  - cloudflared-app.yaml
   - cloudnative-pg-app.yaml
   - reloader-app.yaml
   # Wave 5: Identity and remaining monitoring
