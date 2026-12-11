@@ -22,6 +22,10 @@ spec:
       enableServiceLinks: false
       containers:
         - name: app
+          # Work around stacked AppArmor signal denials while gosu drops privileges.
+          securityContext:
+            appArmorProfile:
+              type: Unconfined
           image: ghcr.io/mealie-recipes/mealie:v3.32.0
           env:
             - name: BASE_URL
