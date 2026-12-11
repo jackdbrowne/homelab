@@ -3,7 +3,8 @@
 The connector is intentionally scaled to zero until its tunnel token and
 public routes have been reviewed. The existing Traefik deployment serves the
 internal Gateway and a separate public Gateway on distinct entrypoints. A
-chart-managed ClusterIP Service exposes only the public entrypoint to the tunnel. Vikunja's
+chart-managed LoadBalancer Service exposes the public entrypoint to the LAN and
+the tunnel. Cilium allocates an address from its configured pool. Vikunja's
 existing HTTPRoute attaches to both Gateways and blocks its metrics path on
 both; Prometheus continues to scrape its Service inside the cluster. A separate
 public Authentik route permits only selected login paths. The connector's
@@ -55,6 +56,28 @@ TLS. Configure HTTPS redirection at Cloudflare. Do not point the tunnel at the
 internal Traefik Service. Cloudflare manages public DNS separately from the
 existing Pi-hole records. The tunnel requires outbound TCP or UDP port 7844
 and may use TCP 443; it does not require router port forwarding.
+
+## Test from the LAN
+
+After sync, get the address assigned to the public Service:
+
+```sh
+kubectl -n traefik get service traefik-public
+```
+
+From a LAN client, use the assigned address and the intended hostname to test
+the public Gateway without changing DNS (replace `<LAN-IP>`):
+
+```sh
+curl -i --resolve vikunja.brwn.network:8082:<LAN-IP> http://vikunja.brwn.network:8082/
+curl -i --resolve vikunja.brwn.network:8082:<LAN-IP> http://vikunja.brwn.network:8082/api/v1/metrics
+curl -i --resolve auth.brwn.network:8082:<LAN-IP> http://auth.brwn.network:8082/if/admin/
+```
+
+The first request should reach Vikunja. The other two must not reach their
+respective backends. The listener currently uses HTTP, so do not submit login
+credentials over this direct LAN connection. Test the complete login through
+the HTTPS Cloudflare hostname after configuring the tunnel.
 
 ## Verify before relying on public access
 

@@ -102,7 +102,7 @@ service:
   additionalServices:
     public:
       spec:
-        type: ClusterIP
+        type: LoadBalancer
 
 resources:
   requests:
