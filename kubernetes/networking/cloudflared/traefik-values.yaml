@@ -1,0 +1,43 @@
+ingressClass:
+  enabled: false
+gateway:
+  enabled: false
+gatewayClass:
+  enabled: true
+  name: traefik-public
+  labels:
+    gateway-scope: public
+api:
+  dashboard: false
+providers:
+  kubernetesCRD:
+    enabled: false
+  kubernetesIngress:
+    enabled: false
+  kubernetesGateway:
+    enabled: true
+    labelSelector: gateway-scope=public
+    namespaces:
+      - cloudflared
+service:
+  spec:
+    type: ClusterIP
+ports:
+  web:
+    port: 8000
+    exposedPort: 80
+    expose:
+      default: true
+  websecure:
+    expose:
+      default: false
+logs:
+  access:
+    enabled: false
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 250m
+    memory: 128Mi

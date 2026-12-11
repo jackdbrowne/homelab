@@ -5,6 +5,8 @@ namespace: cloudflared
 resources:
   - namespace.yaml
   - deployment.yaml
+  - public-gateway.yaml
+  - public-routes.yaml
   - public-origin.yaml
   - network-policies.yaml
 
@@ -12,3 +14,11 @@ configMapGenerator:
   - name: public-origin-config
     files:
       - nginx.conf
+
+helmCharts:
+  - name: traefik
+    repo: https://traefik.github.io/charts
+    version: v40.2.0
+    releaseName: public-traefik
+    namespace: cloudflared
+    valuesFile: traefik-values.yaml

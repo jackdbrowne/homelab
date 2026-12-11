@@ -8,6 +8,8 @@ gateway:
 gatewayClass:
   # -- Create a default GatewayClass
   enabled: true
+  labels:
+    gateway-scope: internal
 
 api:
   # -- Enable the dashboard
@@ -33,6 +35,7 @@ providers:
   kubernetesGateway:
     # -- Enable Traefik Gateway provider for Gateway API
     enabled: true
+    labelSelector: gateway-scope=internal
 
 logs:
   access:
