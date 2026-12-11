@@ -11,6 +11,7 @@ resources:
 
 helmCharts:
   - name: vikunja
+    repo: oci://ghcr.io/go-vikunja/helm-chart
     version: 2.6.0
     releaseName: vikunja
     namespace: vikunja
