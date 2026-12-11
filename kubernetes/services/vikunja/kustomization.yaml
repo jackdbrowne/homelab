@@ -4,7 +4,7 @@ namespace: vikunja
 
 resources:
   - namespace.yaml
-  - oidc-secret.yaml
+  - credentials-secret.yaml
   - http-route.yaml
   - service-monitor.yaml
   - pvc.yaml

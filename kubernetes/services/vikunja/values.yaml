@@ -30,17 +30,9 @@ vikunja:
                   scope: openid profile email
           metrics:
             enabled: true
-  env:
-    VIKUNJA_SERVICE_SECRET:
-      valueFrom:
-        secretKeyRef:
-          name: vikunja-oidc
-          key: service-secret
-    VIKUNJA_AUTH_OPENID_PROVIDERS_AUTHENTIK_CLIENTSECRET:
-      valueFrom:
-        secretKeyRef:
-          name: vikunja-oidc
-          key: client-secret
+  envFrom:
+    - secretRef:
+        name: vikunja-credentials
   resources:
     requests:
       cpu: 100m
