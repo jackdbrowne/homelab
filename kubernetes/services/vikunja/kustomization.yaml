@@ -6,6 +6,7 @@ resources:
   - namespace.yaml
   - credentials-secret.yaml
   - http-route.yaml
+  - public-reference-grant.yaml
   - service-monitor.yaml
   - pvc.yaml
 

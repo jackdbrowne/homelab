@@ -10,6 +10,10 @@ labels:
 resources:
   - namespace.yaml
   - gateway-internal.yaml
+  - gateway-public.yaml
+  - http-routes-public.yaml
+  - middleware-deny-metrics.yaml
+  - public-network-policy.yaml
 
 helmCharts:
   - name: traefik
@@ -19,3 +23,9 @@ helmCharts:
     namespace: traefik
     valuesFile: values.yaml
     includeCRDs: true
+  - name: traefik
+    repo: https://traefik.github.io/charts
+    version: v40.2.0
+    releaseName: public-traefik
+    namespace: traefik
+    valuesFile: public-values.yaml

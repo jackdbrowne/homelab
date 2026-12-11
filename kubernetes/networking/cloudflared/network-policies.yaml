@@ -9,10 +9,13 @@ spec:
   policyTypes: [Egress]
   egress:
     - to:
-        - podSelector:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+          podSelector:
             matchLabels:
               app.kubernetes.io/name: traefik
-              app.kubernetes.io/instance: public-traefik-cloudflared
+              app.kubernetes.io/instance: public-traefik-traefik
       ports:
         - {protocol: TCP, port: 8000}
     - to:
@@ -39,71 +42,3 @@ spec:
         - {protocol: TCP, port: 443}
         - {protocol: TCP, port: 7844}
         - {protocol: UDP, port: 7844}
----
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: public-traefik-ingress
-spec:
-  podSelector:
-    matchLabels:
-      app.kubernetes.io/name: traefik
-      app.kubernetes.io/instance: public-traefik-cloudflared
-  policyTypes: [Ingress]
-  ingress:
-    - from:
-        - podSelector:
-            matchLabels:
-              app.kubernetes.io/name: cloudflared
-      ports:
-        - {protocol: TCP, port: 8000}
----
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: public-origin-isolation
-spec:
-  podSelector:
-    matchLabels:
-      app.kubernetes.io/name: public-origin
-  policyTypes: [Ingress, Egress]
-  ingress:
-    - from:
-        - podSelector:
-            matchLabels:
-              app.kubernetes.io/name: traefik
-              app.kubernetes.io/instance: public-traefik-cloudflared
-      ports:
-        - {protocol: TCP, port: 8080}
-        - {protocol: TCP, port: 8081}
-  egress:
-    - to:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: vikunja
-          podSelector:
-            matchLabels:
-              app.kubernetes.io/name: vikunja
-              app.kubernetes.io/instance: vikunja
-      ports:
-        - {protocol: TCP, port: 3456}
-    - to:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: authentik
-          podSelector:
-            matchLabels:
-              app.kubernetes.io/name: authentik
-              app.kubernetes.io/component: server
-      ports:
-        - {protocol: TCP, port: 9000}
-    - to:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: kube-system
-          podSelector:
-            matchLabels:
-              k8s-app: coredns
-      ports:
-        - {protocol: UDP, port: 53}
-        - {protocol: TCP, port: 53}
