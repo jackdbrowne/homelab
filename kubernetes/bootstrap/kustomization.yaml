@@ -30,5 +30,6 @@ resources:
   - actual-budget-app.yaml
   - mealie-app.yaml
   - vikunja-app.yaml
+  - obsidian-livesync-app.yaml
   - it-tools-app.yaml
   - unifi-app.yaml

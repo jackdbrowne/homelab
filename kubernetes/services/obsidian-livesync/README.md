@@ -1,0 +1,7 @@
+# Obsidian Self-hosted LiveSync
+
+The internal gateway serves CouchDB at https://obsidian-sync.brwn.network. Install the Self-hosted LiveSync community plugin on each device, select CouchDB, and use that URL, the credentials in the `obsidian-livesync-credentials` Secret, and a database name such as `obsidiannotes`. Create the database from the first client; connect subsequent clients to the same database and use the same end-to-end encryption passphrase. Keep a separate copy of that passphrase: it cannot be recovered from CouchDB. Mobile devices need access to the internal network and must trust the gateway certificate. Check the plugin's server requirements and connection test after setup.
+
+Retrieve the username and password from the Kubernetes Secret using your usual secret-management workflow; do not paste them into Git. The account is a CouchDB administrator, so it can manage every database and server configuration. Restrict access to trusted clients. CORS permits the standard Obsidian desktop and mobile origins.
+
+The single CouchDB node stores its data on a 10 GiB Longhorn PVC. Back up the database and test restores independently of Longhorn replication; retain the SealedSecret and cluster sealing keys for recovery. Deleting the application or PVC can affect stored vault data. Prometheus discovers the PodMonitor and scrapes CouchDB's native metrics on a separate port restricted to Prometheus pods. The port is unauthenticated, so review network policies before changing exposure.
