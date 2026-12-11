@@ -34,7 +34,7 @@ vikunja:
     VIKUNJA_SERVICE_SECRET:
       valueFrom:
         secretKeyRef:
-          name: vikunja-service
+          name: vikunja-oidc
           key: service-secret
     VIKUNJA_AUTH_OPENID_PROVIDERS_AUTHENTIK_CLIENTSECRET:
       valueFrom:
