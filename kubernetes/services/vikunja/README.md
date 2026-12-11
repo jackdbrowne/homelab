@@ -1,6 +1,6 @@
 # Vikunja
 
-Vikunja is available at https://vikunja.brwn.network through the internal gateway and uses Authentik OIDC. Restrict access with an Authentik application policy if needed: Vikunja creates accounts when users first sign in. The Authentik and Vikunja `vikunja-oidc` SealedSecrets contain the same client secret; rotate them together.
+Vikunja is available at https://vikunja.brwn.network through the internal gateway and uses Authentik OIDC. Restrict access with an Authentik application policy if needed: Vikunja creates accounts when users first sign in. The `VIKUNJA_OIDC_CLIENT_SECRET` entry in Authentik’s `sso-client-credentials` SealedSecret and Vikunja’s `vikunja-oidc` SealedSecret contain the same client secret; rotate them together.
 
 The official Helm chart is vendored at version 2.6.0 (Vikunja 2.8.0), including its pinned common chart dependency, so Kustomize can render it without relying on the OCI registry. Update both the vendored chart and the version in the Kustomization when upgrading.
 

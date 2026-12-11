@@ -8,7 +8,6 @@ resources:
   - longhorn-reference-grant.yaml
   - credentials-secret.yaml
   - sso-credentials-secret.yaml
-  - vikunja-oidc-secret.yaml
   - postgres-cluster.yaml
   - postgres-podmonitor.yaml
 
