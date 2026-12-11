@@ -7,3 +7,4 @@ resources:
   - tunnel-secret.yaml
   - deployment.yaml
   - network-policies.yaml
+  - pod-monitor.yaml
