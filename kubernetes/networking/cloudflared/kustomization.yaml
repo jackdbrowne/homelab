@@ -8,3 +8,12 @@ resources:
   - deployment.yaml
   - network-policies.yaml
   - pod-monitor.yaml
+
+configMapGenerator:
+  - name: cloudflared-grafana-dashboard
+    files:
+      - cloudflared-dashboard.json
+    options:
+      labels:
+        grafana_dashboard: "1"
+      disableNameSuffixHash: true

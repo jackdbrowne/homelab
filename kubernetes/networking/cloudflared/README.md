@@ -6,6 +6,11 @@ Tunnel. It uses a single replica and authenticates with the `token` key in the
 commit the plaintext token. The Sealed Secrets controller's private key is
 needed to recover it.
 
+Prometheus scrapes connector metrics using a PodMonitor. Grafana discovers the
+Cloudflare Tunnel dashboard from a labeled ConfigMap. The dashboard is based on
+[Grafana dashboard 24874, revision 4](https://grafana.com/grafana/dashboards/24874-cloudflare-tunnel/),
+with its datasource configured for provisioning.
+
 ## Routing
 
 The tunnel can publish selected applications through the public Traefik
