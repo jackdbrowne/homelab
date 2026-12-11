@@ -1,6 +1,6 @@
 # Vikunja public tunnel
 
-The connector runs two replicas using the sealed tunnel token. The existing Traefik deployment serves the
+The connector runs one replica using the sealed tunnel token. The existing Traefik deployment serves the
 internal Gateway and a separate public Gateway on distinct entrypoints. A
 chart-managed LoadBalancer Service exposes the public entrypoint to the LAN and
 the tunnel. Cilium allocates an address from its configured pool. Vikunja's
