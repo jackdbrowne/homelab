@@ -15,6 +15,7 @@ configMapGenerator:
   - name: authentik-sso-blueprint
     files:
       - mealie-blueprint.yaml
+      - vikunja-blueprint.yaml
       - actual-budget-blueprint.yaml
       - paperless-blueprint.yaml
       - gitea-blueprint.yaml
