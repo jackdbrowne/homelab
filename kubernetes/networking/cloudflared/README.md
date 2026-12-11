@@ -16,9 +16,9 @@ cert-manager through the internal Gateway; the public Gateway deliberately does
 not create a second Certificate for the same Secret. Both Gateways depend on
 that Certificate and its renewal.
 
-The public Gateway accepts routes only from namespaces labeled for public
-routes; the routes must also explicitly reference it. Both Gateways share a
-Traefik controller and pods, so they are not separate fault or security domains.
+The public Gateway accepts routes from any namespace, but routes must explicitly
+reference it. Both Gateways share a Traefik controller and pods, so they are
+not separate fault or security domains.
 The new public entrypoint requires a Traefik rollout, which may briefly
 interrupt internal ingress during reconciliation.
 
@@ -54,8 +54,8 @@ application routes to the remotely managed tunnel:
 
 | Public hostname | Service URL | Origin Server Name |
 | --- | --- | --- |
-| `vikunja.brwn.network` | `https://traefik-public.traefik.svc.cluster.local:8082` | `vikunja.brwn.network` |
-| `auth.brwn.network` | `https://traefik-public.traefik.svc.cluster.local:8082` | `auth.brwn.network` |
+| `vikunja.brwn.network` | `https://traefik-public.traefik.svc.cluster.local:443` | `vikunja.brwn.network` |
+| `auth.brwn.network` | `https://traefik-public.traefik.svc.cluster.local:443` | `auth.brwn.network` |
 
 Set each route's **Origin Server Name** as shown so `cloudflared` verifies the
 wildcard certificate against the requested hostname instead of the Kubernetes
@@ -78,15 +78,15 @@ From a LAN client, use the assigned address and the intended hostname to test
 the public Gateway without changing DNS (replace `<LAN-IP>`):
 
 ```sh
-curl -i --resolve vikunja.brwn.network:8082:<LAN-IP> https://vikunja.brwn.network:8082/
-curl -i --resolve vikunja.brwn.network:8082:<LAN-IP> https://vikunja.brwn.network:8082/api/v1/metrics
-curl -i --resolve auth.brwn.network:8082:<LAN-IP> https://auth.brwn.network:8082/if/admin/
+curl -i --resolve vikunja.brwn.network:443:<LAN-IP> https://vikunja.brwn.network/
+curl -i --resolve vikunja.brwn.network:443:<LAN-IP> https://vikunja.brwn.network/api/v1/metrics
+curl -i --resolve auth.brwn.network:443:<LAN-IP> https://auth.brwn.network/if/admin/
 ```
 
 The first request should reach Vikunja. The other two must not reach their
 respective backends. Do not use `-k`: the commands must verify the certificate.
-Test the complete login through the standard HTTPS hostname after configuring
-the tunnel; direct requests on port 8082 may redirect to standard HTTPS URLs.
+Test the complete login after configuring the tunnel or providing suitable LAN
+DNS for both hostnames.
 
 ## Verify before relying on public access
 

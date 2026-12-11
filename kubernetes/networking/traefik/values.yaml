@@ -56,8 +56,9 @@ metrics:
       enabled: true
 
 ports:
-  public:
-    port: 8082
+  websecure-public:
+    port: 9443
+    exposedPort: 443
     expose:
       default: false
       public: true

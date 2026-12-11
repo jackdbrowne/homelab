@@ -5,9 +5,9 @@ metadata:
 spec:
   gatewayClassName: traefik
   listeners:
-    - name: web
+    - name: websecure-public
       protocol: HTTPS
-      port: 8082
+      port: 9443
       hostname: "*.brwn.network"
       tls:
         mode: Terminate
@@ -17,7 +17,4 @@ spec:
             name: wildcard-brwn-network-cert
       allowedRoutes:
         namespaces:
-          from: Selector
-          selector:
-            matchLabels:
-              gateway.brwn.network/public-routes: "enabled"
+          from: All

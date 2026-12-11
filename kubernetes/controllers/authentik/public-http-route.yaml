@@ -6,7 +6,7 @@ spec:
   parentRefs:
     - name: traefik-gateway-public
       namespace: traefik
-      sectionName: web
+      sectionName: websecure-public
   hostnames:
     - auth.brwn.network
   rules:

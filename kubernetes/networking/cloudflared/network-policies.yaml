@@ -17,7 +17,7 @@ spec:
               app.kubernetes.io/name: traefik
               app.kubernetes.io/instance: traefik-traefik
       ports:
-        - {protocol: TCP, port: 8082}
+        - {protocol: TCP, port: 9443}
     - to:
         - namespaceSelector:
             matchLabels:
