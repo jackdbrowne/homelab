@@ -3,8 +3,7 @@ kind: Deployment
 metadata:
   name: cloudflared
 spec:
-  # Enable after sealing the tunnel token and validating the origin.
-  replicas: 0
+  replicas: 2
   selector:
     matchLabels:
       app.kubernetes.io/name: cloudflared

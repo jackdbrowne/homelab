@@ -1,7 +1,6 @@
 # Vikunja public tunnel
 
-The connector is intentionally scaled to zero until its tunnel token and
-public routes have been reviewed. The existing Traefik deployment serves the
+The connector runs two replicas using the sealed tunnel token. The existing Traefik deployment serves the
 internal Gateway and a separate public Gateway on distinct entrypoints. A
 chart-managed LoadBalancer Service exposes the public entrypoint to the LAN and
 the tunnel. Cilium allocates an address from its configured pool. Vikunja's
@@ -43,9 +42,8 @@ unset tunnel_token
 ```
 
 Do not paste the token into chat or commit the plaintext. Check that the output
-is a SealedSecret, add `tunnel-secret.yaml` to this component's Kustomization,
-and change the connector's `replicas` to `2` in a reviewed GitOps change. The
-controller's private sealing key is required to recover the encrypted secret.
+is a SealedSecret and include it in a reviewed GitOps change. The controller's
+private sealing key is required to recover the encrypted secret.
 
 ## Configure Cloudflare
 

@@ -4,5 +4,6 @@ namespace: cloudflared
 
 resources:
   - namespace.yaml
+  - tunnel-secret.yaml
   - deployment.yaml
   - network-policies.yaml
