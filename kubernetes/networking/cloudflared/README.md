@@ -3,7 +3,7 @@
 The connector is intentionally scaled to zero until its tunnel token and
 public routes have been reviewed. The existing Traefik deployment serves the
 internal Gateway and a separate public Gateway on distinct entrypoints. A
-ClusterIP Service exposes only the public entrypoint to the tunnel. Vikunja's
+chart-managed ClusterIP Service exposes only the public entrypoint to the tunnel. Vikunja's
 existing HTTPRoute attaches to both Gateways and blocks its metrics path on
 both; Prometheus continues to scrape its Service inside the cluster. A separate
 public Authentik route permits only selected login paths. The connector's

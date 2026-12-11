@@ -60,6 +60,7 @@ ports:
     port: 8082
     expose:
       default: false
+      public: true
     http:
       sanitizePath: true
       encodedCharacters:
@@ -96,6 +97,12 @@ ports:
     http:
       tls:
         enabled: true
+
+service:
+  additionalServices:
+    public:
+      spec:
+        type: ClusterIP
 
 resources:
   requests:
