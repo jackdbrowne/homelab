@@ -13,6 +13,8 @@ prometheusPort:
   enabled: true
 
 couchdbConfig:
+  cluster:
+    "n": 1
   couchdb:
     uuid: 18b64df110887c3635a4cb36a79876df
     single_node: true
