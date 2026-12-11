@@ -1,0 +1,53 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: obsidian-sync-provision-user
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 300
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      containers:
+        - name: provision-user
+          image: python:3.13.11-slim
+          command: [python, /config/provision-user.py]
+          env:
+            - name: COUCHDB_ADMIN_USER
+              valueFrom:
+                secretKeyRef:
+                  name: obsidian-livesync-credentials
+                  key: adminUsername
+            - name: COUCHDB_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: obsidian-livesync-credentials
+                  key: adminPassword
+            - name: SYNC_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: obsidian-sync-user
+                  key: username
+            - name: SYNC_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: obsidian-sync-user
+                  key: password
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+      volumes:
+        - name: config
+          configMap:
+            name: obsidian-sync-provision-user

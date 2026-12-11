@@ -5,9 +5,19 @@ namespace: obsidian-livesync
 resources:
   - namespace.yaml
   - credentials-secret.yaml
+  - sync-user-secret.yaml
+  - provision-user-job.yaml
   - http-route.yaml
   - network-policy.yaml
   - pod-monitor.yaml
+
+configMapGenerator:
+  - name: obsidian-sync-provision-user
+    files:
+      - provision-user.py
+
+generatorOptions:
+  disableNameSuffixHash: true
 
 helmCharts:
   - name: couchdb
