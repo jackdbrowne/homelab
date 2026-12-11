@@ -56,6 +56,24 @@ metrics:
       enabled: true
 
 ports:
+  websecure-public:
+    port: 9443
+    exposedPort: 443
+    expose:
+      default: false
+      public: true
+    http:
+      tls:
+        enabled: true
+      sanitizePath: true
+      encodedCharacters:
+        allowEncodedSlash: false
+        allowEncodedBackSlash: false
+        allowEncodedNullCharacter: false
+        allowEncodedSemicolon: false
+        allowEncodedPercent: false
+        allowEncodedQuestionMark: false
+        allowEncodedHash: false
   web:
     asDefault: false
     port: 8000
@@ -82,6 +100,12 @@ ports:
     http:
       tls:
         enabled: true
+
+service:
+  additionalServices:
+    public:
+      spec:
+        type: LoadBalancer
 
 resources:
   requests:

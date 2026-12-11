@@ -5,6 +5,7 @@ namespace: authentik
 resources:
   - namespace.yaml
   - http-route.yaml
+  - public-http-route.yaml
   - longhorn-reference-grant.yaml
   - credentials-secret.yaml
   - sso-credentials-secret.yaml
