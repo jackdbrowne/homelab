@@ -1,5 +1,5 @@
 ---
-helm_version: v3.22.1
+helm_version: v4.3.3
 helm_install_dir: /usr/local/bin
 helm_environment: {}
 helm_default_environment:
