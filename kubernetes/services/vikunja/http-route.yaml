@@ -8,7 +8,6 @@ spec:
       namespace: traefik
     - name: traefik-gateway-public
       namespace: traefik
-      sectionName: websecure-public
   hostnames:
     - vikunja.brwn.network
   rules:
