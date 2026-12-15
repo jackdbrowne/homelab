@@ -26,7 +26,7 @@ spec:
           securityContext:
             appArmorProfile:
               type: Unconfined
-          image: ghcr.io/mealie-recipes/mealie:v3.32.0
+          image: ghcr.io/mealie-recipes/mealie:v3.33.0
           env:
             - name: BASE_URL
               value: https://mealie.brwn.network
