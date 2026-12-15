@@ -72,11 +72,12 @@
   ],
   "packageRules": [
     {
-      "description": "Propose each Longhorn minor release separately",
+      "description": "Separate Longhorn patch and minor updates",
       "matchManagers": ["kustomize"],
       "matchDatasources": ["helm"],
       "matchPackageNames": ["longhorn"],
-      "separateMultipleMinor": true
+      "separateMultipleMinor": true,
+      "separateMinorPatch": true
     },
     {
       "description": "Separate Cilium patch and minor updates",
