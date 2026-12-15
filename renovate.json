@@ -72,6 +72,14 @@
   ],
   "packageRules": [
     {
+      "description": "Propose each Longhorn minor release separately",
+      "matchManagers": ["kustomize"],
+      "matchDatasources": ["helm"],
+      "matchPackageNames": ["longhorn"],
+      "matchFileNames": ["kubernetes/storage/longhorn/kustomization.yaml"],
+      "separateMultipleMinor": true
+    },
+    {
       "matchDatasources": [
         "docker"
       ],
