@@ -1,0 +1,99 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: obsidian-sync-mcp
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: obsidian-sync-mcp
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: obsidian-sync-mcp
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+        - name: mcp
+          image: ghcr.io/es617/obsidian-sync-mcp:v0.15.0@sha256:b99f6e2ff32c605829c032b0b9806f3c51d21798dd2baab038c4b5b42b34127e
+          ports:
+            - name: http
+              containerPort: 8787
+          env:
+            - name: COUCHDB_URL
+              value: http://obsidian-livesync-svc-couchdb:5984
+            - name: COUCHDB_DATABASE
+              value: obsidiannotes
+            - name: COUCHDB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: obsidian-sync-user
+                  key: username
+            - name: COUCHDB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: obsidian-sync-user
+                  key: password
+            - name: COUCHDB_PASSPHRASE
+              valueFrom:
+                secretKeyRef:
+                  name: obsidian-vault-config
+                  key: passphrase
+            - name: COUCHDB_ID_DERIVATION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: obsidian-vault-config
+                  key: recovery-code
+                  optional: true
+            - name: COUCHDB_OBFUSCATE_PROPERTIES
+              value: "true"
+            - name: VAULT_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: obsidian-vault-config
+                  key: vault-name
+            - name: READ_ONLY
+              value: "false"
+            - name: MCP_AUTH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: obsidian-sync-mcp-auth
+                  key: token
+            - name: BASE_URL
+              value: https://obsidian-mcp.brwn.network
+            - name: DATA_DIR
+              value: /data
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+            failureThreshold: 60
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: obsidian-sync-mcp-data
