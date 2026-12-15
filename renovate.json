@@ -76,8 +76,23 @@
       "matchManagers": ["kustomize"],
       "matchDatasources": ["helm"],
       "matchPackageNames": ["longhorn"],
-      "matchFileNames": ["kubernetes/storage/longhorn/kustomization.yaml"],
       "separateMultipleMinor": true
+    },
+    {
+      "description": "Separate Cilium patch and minor updates",
+      "matchManagers": ["kustomize"],
+      "matchDatasources": ["helm"],
+      "matchPackageNames": ["cilium"],
+      "separateMultipleMinor": true,
+      "separateMinorPatch": true
+    },
+    {
+      "description": "Separate K3s patch and minor updates",
+      "matchManagers": ["custom.regex"],
+      "matchDatasources": ["github-releases"],
+      "matchPackageNames": ["k3s-io/k3s"],
+      "separateMultipleMinor": true,
+      "separateMinorPatch": true
     },
     {
       "matchDatasources": [
