@@ -34,10 +34,9 @@ providers:
     # -- Enable Traefik Gateway provider for Gateway API
     enabled: true
 
-logs:
-  access:
-    # -- Enable access logs
-    enabled: true
+accessLog:
+  # -- Enable access logs
+  enabled: true
 
 metrics:
   ## Enable Prometheus metric collection
