@@ -46,6 +46,10 @@ envoy:
       cpu: 10m
       memory: 128Mi
   rollOutPods: true
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
 
 envoyConfig:
   enabled: true
@@ -108,6 +112,11 @@ dashboards:
   enabled: true
 
 rollOutCiliumPods: true
+
+updateStrategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxUnavailable: 1
 
 autoDirectNodeRoutes: true
 directRoutingSkipUnreachable: true
