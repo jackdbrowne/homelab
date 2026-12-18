@@ -3,6 +3,7 @@ server:
   hosts:
     pve-k3s-01:
       ansible_host: 192.168.10.101
+      disable_multipath: true
       disk_mounts:
         - dir: /mnt/longhorn
           disk: /dev/sdb
@@ -10,6 +11,7 @@ server:
       k3s_server_vip_interface: "ens18.30"
     pve-k3s-02:
       ansible_host: 192.168.10.102
+      disable_multipath: true
       disk_mounts:
         - dir: /mnt/longhorn
           disk: /dev/sdb
