@@ -1,0 +1,27 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mindwtr-cloud
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: mindwtr
+      app.kubernetes.io/controller: cloud
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+              app.kubernetes.io/instance: traefik-traefik
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: mindwtr
+              app.kubernetes.io/controller: mcp
+      ports:
+        - protocol: TCP
+          port: 8787

@@ -32,6 +32,7 @@ resources:
   - mealie-app.yaml
   - vikunja-app.yaml
   - opentodo-app.yaml
+  - mindwtr-app.yaml
   - obsidian-livesync-app.yaml
   - it-tools-app.yaml
   - unifi-app.yaml
