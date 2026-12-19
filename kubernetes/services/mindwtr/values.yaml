@@ -1,0 +1,179 @@
+defaultPodOptions:
+  automountServiceAccountToken: false
+  securityContext:
+    seccompProfile:
+      type: RuntimeDefault
+
+controllers:
+  web:
+    containers:
+      app:
+        image:
+          repository: ghcr.io/dongdongbh/mindwtr-app
+          tag: "1.4.0"
+        ports:
+          - name: http
+            containerPort: 5173
+        probes:
+          liveness:
+            enabled: true
+            custom: true
+            spec: &webProbe
+              httpGet:
+                path: /
+                port: http
+          readiness:
+            enabled: true
+            custom: true
+            spec: *webProbe
+        resources:
+          requests:
+            cpu: 25m
+            memory: 32Mi
+          limits:
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+
+  cloud:
+    replicas: 1
+    strategy: Recreate
+    pod:
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+    containers:
+      app:
+        image:
+          repository: ghcr.io/dongdongbh/mindwtr-cloud
+          tag: "1.4.0"
+        env:
+          NODE_ENV: production
+          MINDWTR_CLOUD_CORS_ORIGIN: https://mindwtr.brwn.network
+          MINDWTR_CLOUD_AUTH_TOKENS:
+            valueFrom:
+              secretKeyRef:
+                name: mindwtr-credentials
+                key: cloud-token
+        ports:
+          - name: http
+            containerPort: 8787
+        probes:
+          startup:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /ready
+                port: http
+              periodSeconds: 5
+              failureThreshold: 12
+          liveness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /health
+                port: http
+          readiness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /ready
+                port: http
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            memory: 512Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          runAsNonRoot: true
+          runAsUser: 1000
+          runAsGroup: 1000
+          capabilities:
+            drop: [ALL]
+
+  mcp:
+    containers:
+      app:
+        image:
+          repository: ghcr.io/dongdongbh/mindwtr-mcp
+          tag: "1.1.16"
+        env:
+          MINDWTR_MCP_HTTP: "true"
+          MINDWTR_MCP_HTTP_HOST: "0.0.0.0"
+          MINDWTR_MCP_HTTP_PORT: "8722"
+          MINDWTR_MCP_CLOUD_URL: http://mindwtr-cloud.mindwtr.svc.cluster.local:8787
+          MINDWTR_MCP_CLOUD_ALLOW_INSECURE_HTTP: "true"
+          MINDWTR_MCP_CLOUD_TOKEN:
+            valueFrom:
+              secretKeyRef:
+                name: mindwtr-credentials
+                key: cloud-token
+          MINDWTR_MCP_HTTP_TOKEN:
+            valueFrom:
+              secretKeyRef:
+                name: mindwtr-credentials
+                key: mcp-token
+        ports:
+          - name: http
+            containerPort: 8722
+        probes:
+          liveness:
+            enabled: true
+            custom: true
+            spec: &mcpProbe
+              httpGet:
+                path: /healthz
+                port: http
+          readiness:
+            enabled: true
+            custom: true
+            spec: *mcpProbe
+        resources:
+          requests:
+            cpu: 25m
+            memory: 64Mi
+          limits:
+            memory: 256Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+          runAsUser: 1000
+          runAsGroup: 1000
+          capabilities:
+            drop: [ALL]
+
+service:
+  web:
+    controller: web
+    ports:
+      http:
+        port: 5173
+  cloud:
+    controller: cloud
+    ports:
+      http:
+        port: 8787
+  mcp:
+    controller: mcp
+    ports:
+      http:
+        port: 8722
+
+persistence:
+  cloud-data:
+    type: persistentVolumeClaim
+    storageClass: longhorn
+    accessMode: ReadWriteOnce
+    size: 5Gi
+    advancedMounts:
+      cloud:
+        app:
+          - path: /app/cloud_data
