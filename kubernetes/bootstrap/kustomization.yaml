@@ -32,5 +32,6 @@ resources:
   - mealie-app.yaml
   - vikunja-app.yaml
   - obsidian-livesync-app.yaml
+  - obsidian-sync-mcp-app.yaml
   - it-tools-app.yaml
   - unifi-app.yaml

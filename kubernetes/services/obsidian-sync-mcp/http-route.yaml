@@ -1,0 +1,14 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: obsidian-sync-mcp
+spec:
+  parentRefs:
+    - name: traefik-gateway-internal
+      namespace: traefik
+  hostnames:
+    - obsidian-mcp.brwn.network
+  rules:
+    - backendRefs:
+        - name: obsidian-sync-mcp
+          port: 8787
