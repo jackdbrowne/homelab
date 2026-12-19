@@ -6,6 +6,13 @@ env:
   OPENTODO_OIDC_DISPLAY_NAME: Authentik
   OPENTODO_OIDC_SSO_ONLY: "true"
 
+extraEnv:
+  - name: OPENTODO_OIDC_CLIENT_SECRET
+    valueFrom:
+      secretKeyRef:
+        name: opentodo-oidc
+        key: client-secret
+
 setupToken:
   generate: false
   existingSecret: opentodo-setup-token

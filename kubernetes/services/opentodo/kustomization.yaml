@@ -5,6 +5,7 @@ namespace: opentodo
 resources:
   - namespace.yaml
   - setup-token-secret.yaml
+  - oidc-secret.yaml
 
 helmCharts:
   - name: opentodo
