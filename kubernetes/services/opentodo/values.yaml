@@ -1,6 +1,7 @@
 env:
   OPENTODO_BASE_URL: https://opentodo.brwn.network
   OPENTODO_ALLOW_SIGNUP: "false"
+  OPENTODO_MCP: "true"
   OPENTODO_OIDC_ISSUER: https://auth.brwn.network/application/o/opentodo/
   OPENTODO_OIDC_CLIENT_ID: opentodo
   OPENTODO_OIDC_DISPLAY_NAME: Authentik
