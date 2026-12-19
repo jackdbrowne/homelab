@@ -12,7 +12,7 @@ resources:
 helmCharts:
   - name: vikunja
     repo: oci://ghcr.io/go-vikunja/helm-chart
-    version: 2.6.0
+    version: 2.7.0
     releaseName: vikunja
     namespace: vikunja
     valuesFile: values.yaml
