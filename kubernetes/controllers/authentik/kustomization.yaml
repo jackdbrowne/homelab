@@ -17,6 +17,7 @@ configMapGenerator:
     files:
       - mealie-blueprint.yaml
       - vikunja-blueprint.yaml
+      - opentodo-blueprint.yaml
       - actual-budget-blueprint.yaml
       - paperless-blueprint.yaml
       - gitea-blueprint.yaml

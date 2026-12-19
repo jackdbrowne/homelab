@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: opentodo
+
+resources:
+  - namespace.yaml
+  - setup-token-secret.yaml
+  - oidc-secret.yaml
+  - public-http-route.yaml
+
+helmCharts:
+  - name: opentodo
+    repo: oci://ghcr.io/opentodoapp/charts
+    version: 1.24.0
+    releaseName: opentodo
+    namespace: opentodo
+    valuesFile: values.yaml
