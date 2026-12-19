@@ -6,6 +6,7 @@ resources:
   - namespace.yaml
   - setup-token-secret.yaml
   - oidc-secret.yaml
+  - public-http-route.yaml
 
 helmCharts:
   - name: opentodo
