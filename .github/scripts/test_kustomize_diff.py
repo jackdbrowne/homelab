@@ -72,8 +72,10 @@ class MergeDiffTests(unittest.TestCase):
         self.assertIn("feature-a", result[0]["diff"])
         self.assertNotIn("updated-on-main", result[0]["diff"])
         self.assertNotIn("kubernetes/b", output.getvalue())
-        with self.assertRaisesRegex(RuntimeError, "not created from the requested base"):
-            diff.compare_revisions(f"{base}^", merge)
+        with contextlib.redirect_stdout(io.StringIO()) as stale_output:
+            stale_result = diff.compare_revisions(f"{base}^", merge)
+        self.assertEqual(stale_result, result)
+        self.assertIn("using the merge's first parent", stale_output.getvalue())
 
     def test_added_removed_and_renamed_components(self):
         base = self.git("rev-parse", "HEAD")
