@@ -31,6 +31,7 @@ resources:
   - actual-budget-app.yaml
   - mealie-app.yaml
   - vikunja-app.yaml
+  - opentodo-app.yaml
   - obsidian-livesync-app.yaml
   - obsidian-sync-mcp-app.yaml
   - it-tools-app.yaml

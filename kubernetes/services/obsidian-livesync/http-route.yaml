@@ -6,6 +6,8 @@ spec:
   parentRefs:
     - name: traefik-gateway-internal
       namespace: traefik
+    - name: traefik-gateway-public
+      namespace: traefik
   hostnames:
     - obsidian-sync.brwn.network
   rules:

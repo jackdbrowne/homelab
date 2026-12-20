@@ -17,6 +17,7 @@ configMapGenerator:
     files:
       - mealie-blueprint.yaml
       - vikunja-blueprint.yaml
+      - opentodo-blueprint.yaml
       - actual-budget-blueprint.yaml
       - paperless-blueprint.yaml
       - gitea-blueprint.yaml
@@ -30,7 +31,7 @@ generatorOptions:
 helmCharts:
   - name: authentik
     repo: https://charts.goauthentik.io
-    version: 2026.8.7
+    version: 2026.11.1
     releaseName: authentik
     namespace: authentik
     valuesFile: values.yaml
