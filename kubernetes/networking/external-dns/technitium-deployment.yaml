@@ -5,7 +5,6 @@ metadata:
   labels:
     app: external-dns
 spec:
-  # Run one controller to review proposed changes before enabling DNS updates.
   replicas: 1
   strategy:
     type: Recreate
@@ -38,7 +37,6 @@ spec:
             - --registry=txt
             - --txt-owner-id=my-cluster
             - --policy=upsert-only
-            - --dry-run
           env:
             - name: EXTERNAL_DNS_RFC2136_TSIG_SECRET
               valueFrom:
