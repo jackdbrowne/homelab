@@ -14,5 +14,6 @@ resources:
   - pihole-password-secret.yaml
   - cloudflare-token-secret.yaml
   - deployment.yaml
+  - technitium-deployment.yaml
   - cloudflare-deployment.yaml
   - pod-monitor.yaml
