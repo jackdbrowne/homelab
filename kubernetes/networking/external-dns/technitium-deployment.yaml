@@ -5,8 +5,8 @@ metadata:
   labels:
     app: external-dns
 spec:
-  # Enable after creating the sealed TSIG secret and reviewing the dry run.
-  replicas: 0
+  # Run one controller to review proposed changes before enabling DNS updates.
+  replicas: 1
   strategy:
     type: Recreate
   selector:
