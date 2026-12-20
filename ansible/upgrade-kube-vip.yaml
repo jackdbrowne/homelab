@@ -1,0 +1,40 @@
+---
+- name: Upgrade kube-vip static pods one server at a time
+  hosts: server
+  become: true
+  gather_facts: true
+  serial: 1
+  any_errors_fatal: true
+  vars_files:
+    - roles/k3s_server/defaults/main.yaml
+  pre_tasks:
+    - name: Require the complete server inventory
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all | length == groups['server'] | length
+          - groups['server'] | length >= 3
+        fail_msg: Run against all servers without --limit.
+    - name: Check cluster health before changing this server
+      ansible.builtin.import_tasks: tasks/upgrades/health.yaml
+  tasks:
+    - name: Render the pinned kube-vip static pod manifest
+      ansible.builtin.template:
+        src: roles/k3s_server/templates/kube-vip.pod.yaml.j2
+        dest: /var/lib/rancher/k3s/agent/pod-manifests/kube-vip.yaml
+        owner: root
+        group: root
+        mode: '0644'
+      register: upgrade_kube_vip_manifest
+    - name: Read the expected image from the rendered template
+      ansible.builtin.set_fact:
+        upgrade_kube_vip_image: "{{ (lookup('template', 'roles/k3s_server/templates/kube-vip.pod.yaml.j2') | from_yaml).spec.containers[0].image }}"
+    - name: Wait for the node's mirror pod to report the requested image and readiness
+      ansible.builtin.command:
+        argv: [k3s, kubectl, '--server=https://{{ k3s_server_api_endpoint }}:{{ k3s_server_api_port }}', -n, kube-system, get, pod, 'kube-vip-{{ inventory_hostname }}', '-o=jsonpath={.spec.containers[0].image}{" "}{.status.containerStatuses[0].ready}']
+      register: upgrade_kube_vip_pod
+      retries: 36
+      delay: 5
+      until: upgrade_kube_vip_pod.rc == 0 and upgrade_kube_vip_pod.stdout == upgrade_kube_vip_image ~ ' true'
+      changed_when: false
+    - name: Wait for cluster health before continuing
+      ansible.builtin.import_tasks: tasks/upgrades/health.yaml

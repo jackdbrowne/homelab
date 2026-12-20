@@ -1,0 +1,46 @@
+---
+- name: Upgrade K3s servers one at a time
+  hosts: server
+  become: true
+  gather_facts: true
+  serial: 1
+  any_errors_fatal: true
+  vars_files:
+    - roles/k3s_server/defaults/main.yaml
+    - roles/k3s_prereq/defaults/main.yaml
+  pre_tasks:
+    - name: Require a full inventory run and an acknowledged restore plan
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all | length == groups['server'] | length
+          - groups['server'] | length >= 3
+          - upgrade_restore_plan_confirmed | default(false) | bool
+        fail_msg: Run against all servers without --limit and set upgrade_restore_plan_confirmed=true after verifying the restore plan.
+    - name: Check cluster health before changing this server
+      ansible.builtin.import_tasks: tasks/upgrades/health.yaml
+    - name: Save an etcd snapshot on the first server
+      ansible.builtin.command:
+        argv: [k3s, etcd-snapshot, save, --name, pre-ansible-upgrade]
+      when: inventory_hostname == groups['server'][0]
+      changed_when: true
+  tasks:
+    - name: Require a supported binary architecture
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.architecture == 'x86_64' or ansible_facts.architecture is search('aarch64') or (ansible_facts.architecture is search('arm') and ansible_facts.userspace_bits == '64')
+    - name: Download the pinned K3s binary for this server
+      ansible.builtin.import_tasks: roles/k3s_prereq/tasks/download.yaml
+    - name: Restart K3s on this server
+      ansible.builtin.service:
+        name: k3s
+        state: restarted
+    - name: Wait for cluster health before continuing
+      ansible.builtin.import_tasks: tasks/upgrades/health.yaml
+    - name: Verify the upgraded node reports the requested version
+      ansible.builtin.command:
+        argv: [k3s, kubectl, '--server=https://{{ k3s_server_api_endpoint }}:{{ k3s_server_api_port }}', get, node, '{{ inventory_hostname }}', '-o=jsonpath={.status.nodeInfo.kubeletVersion}']
+      register: upgraded_k3s_version
+      retries: 30
+      delay: 10
+      until: upgraded_k3s_version.rc == 0 and upgraded_k3s_version.stdout == k3s_version
+      changed_when: false

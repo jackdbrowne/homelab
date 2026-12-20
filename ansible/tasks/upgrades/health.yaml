@@ -1,0 +1,43 @@
+---
+# Run through the VIP from the current server. Fail closed before touching the
+# next server; these checks do not replace application-specific traffic tests.
+- name: Check API readiness through the control-plane VIP
+  ansible.builtin.command:
+    argv:
+      - k3s
+      - kubectl
+      - --server=https://{{ k3s_server_api_endpoint }}:{{ k3s_server_api_port }}
+      - --request-timeout=10s
+      - get
+      - --raw=/readyz
+  register: upgrade_api_health
+  retries: 30
+  delay: 10
+  until: upgrade_api_health.rc == 0
+  changed_when: false
+
+- name: Wait for all inventory servers to be Ready
+  ansible.builtin.command:
+    argv: [k3s, kubectl, '--server=https://{{ k3s_server_api_endpoint }}:{{ k3s_server_api_port }}', wait, '--for=condition=Ready', 'node/{{ item }}', '--timeout=120s']
+  loop: '{{ groups["server"] }}'
+  changed_when: false
+
+- name: Wait for all inventory servers to be etcd voters
+  ansible.builtin.command:
+    argv: [k3s, kubectl, '--server=https://{{ k3s_server_api_endpoint }}:{{ k3s_server_api_port }}', wait, '--for=condition=EtcdIsVoter', 'node/{{ item }}', '--timeout=120s']
+  loop: '{{ groups["server"] }}'
+  changed_when: false
+
+- name: Wait for kube-vip static pods to be Ready
+  ansible.builtin.command:
+    argv: [k3s, kubectl, '--server=https://{{ k3s_server_api_endpoint }}:{{ k3s_server_api_port }}', -n, kube-system, wait, '--for=condition=Ready', 'pod/kube-vip-{{ item }}', '--timeout=120s']
+  loop: '{{ groups["server"] }}'
+  changed_when: false
+
+- name: Wait for Cilium and CoreDNS workloads
+  ansible.builtin.command:
+    argv: [k3s, kubectl, '--server=https://{{ k3s_server_api_endpoint }}:{{ k3s_server_api_port }}', -n, kube-system, rollout, status, '{{ item }}', '--timeout=180s']
+  loop:
+    - daemonset/cilium
+    - deployment/coredns
+  changed_when: false
