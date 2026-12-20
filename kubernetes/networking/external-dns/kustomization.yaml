@@ -12,6 +12,7 @@ resources:
   - namespace.yaml
   - rbac.yaml
   - pihole-password-secret.yaml
+  - technitium-tsig-sealed-secret.yaml
   - cloudflare-token-secret.yaml
   - deployment.yaml
   - technitium-deployment.yaml
