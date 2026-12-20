@@ -115,3 +115,6 @@ From `ansible/`, `ansible-playbook provisioning.yaml --syntax-check` checks play
 ## 🔐 Secrets and recovery
 
 Kubernetes credentials use Sealed Secrets. Preserve the controller's sealing key and certificate for recovery; do not commit plaintext secrets or kubeconfigs. Ansible Vault protects the bootstrap key material, with its password retrieved through 1Password.
+
+For targeted K3s, kube-vip and Gateway API maintenance, see the
+[Ansible upgrade procedure](ansible/docs/upgrades.md).

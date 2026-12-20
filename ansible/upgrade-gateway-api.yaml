@@ -1,0 +1,30 @@
+---
+- name: Upgrade Gateway API CRDs
+  hosts: server
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+  vars_files:
+    - roles/k3s_server/defaults/main.yaml
+    - roles/cilium/defaults/main.yaml
+  tasks:
+    - name: Check cluster health before applying CRDs
+      ansible.builtin.import_tasks: tasks/upgrades/health.yaml
+      run_once: true
+    - name: Apply the pinned experimental Gateway API bundle
+      kubernetes.core.k8s:
+        kubeconfig: /etc/rancher/k3s/k3s.yaml
+        src: 'https://github.com/kubernetes-sigs/gateway-api/releases/download/{{ gateway_api_version }}/experimental-install.yaml'
+      run_once: true
+    - name: Verify the Gateway CRD reports the requested bundle version
+      ansible.builtin.command:
+        argv: [k3s, kubectl, '--server=https://{{ k3s_server_api_endpoint }}:{{ k3s_server_api_port }}', get, crd, gateways.gateway.networking.k8s.io, '-o=jsonpath={.metadata.annotations.gateway\.networking\.k8s\.io/bundle-version}']
+      register: gateway_bundle
+      retries: 20
+      delay: 5
+      until: gateway_bundle.rc == 0 and gateway_bundle.stdout == gateway_api_version
+      changed_when: false
+      run_once: true
+    - name: Check cluster health after applying CRDs
+      ansible.builtin.import_tasks: tasks/upgrades/health.yaml
+      run_once: true
