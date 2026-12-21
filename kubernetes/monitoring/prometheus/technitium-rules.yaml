@@ -30,19 +30,35 @@ spec:
           annotations:
             summary: "Technitium certificate expires soon on {{ $labels.instance }}"
             description: The earliest certificate in the served chain expires within 21 days.
-        - alert: TechnitiumMetricsUnavailable
-          expr: up{job=~"technitium-metrics-.*"} == 0
+        - alert: TechnitiumExporterUnavailable
+          expr: up{job="technitium-exporter"} == 0 or absent(up{job="technitium-exporter"})
           for: 5m
           labels:
             severity: warning
           annotations:
-            summary: "Technitium metrics unavailable on {{ $labels.instance }}"
-            description: The native metrics endpoint cannot be scraped; check connectivity, TLS and the read-only token.
-        - alert: TechnitiumMetricsTargetMissing
-          expr: (count(up{job=~"technitium-metrics-.*"}) or vector(0)) < 2
+            summary: Technitium exporter is unavailable
+            description: Prometheus cannot scrape the exporter, or its target is missing.
+        - alert: TechnitiumApiUnavailable
+          expr: technitium_up{job="technitium-exporter"} == 0
           for: 5m
           labels:
             severity: warning
           annotations:
-            summary: Technitium metrics targets are missing
-            description: Fewer than two expected native metrics targets are present.
+            summary: "Technitium API unavailable for {{ $labels.server }}"
+            description: The exporter cannot read dashboard statistics from this node through the primary.
+        - alert: TechnitiumNodeMetricsMissing
+          expr: (count(technitium_up{job="technitium-exporter"}) or vector(0)) < 2
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: Technitium node metrics are missing
+            description: The exporter is not reporting both configured nodes.
+        - alert: TechnitiumResolutionHealthFailed
+          expr: technitium_health{job="technitium-exporter"} == 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Technitium resolution health failed for {{ $labels.server }}"
+            description: The exporter's DNS Client health check failed on this node.
