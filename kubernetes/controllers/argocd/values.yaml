@@ -182,10 +182,10 @@ repoServer:
       interval: 60s
   resources:
     limits:
-      memory: 256Mi
+      memory: 1Gi
     requests:
       cpu: 50m
-      memory: 128Mi
+      memory: 256Mi
   livenessProbe:
     initialDelaySeconds: 45
     periodSeconds: 20
