@@ -1,0 +1,95 @@
+# The shared token must be sealed as technitium-metrics-token in this namespace
+# before these monitors are deployed. It needs Dashboard: View only.
+apiVersion: v1
+kind: Service
+metadata:
+  name: technitium-metrics-primary
+  labels:
+    app.kubernetes.io/name: technitium-metrics
+    monitoring-job: technitium-metrics-primary
+spec:
+  ports:
+    - name: https
+      port: 53443
+      protocol: TCP
+      targetPort: 53443
+---
+apiVersion: v1
+kind: Endpoints
+metadata:
+  name: technitium-metrics-primary
+subsets:
+  - addresses:
+      - ip: 192.168.10.11
+    ports:
+      - name: https
+        port: 53443
+        protocol: TCP
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: technitium-metrics-primary
+spec:
+  jobLabel: monitoring-job
+  selector:
+    matchLabels:
+      monitoring-job: technitium-metrics-primary
+  endpoints:
+    - port: https
+      scheme: https
+      path: /api/dashboard/metrics/text
+      interval: 60s
+      tlsConfig:
+        serverName: pve-tdns-01.dns.brwn.network
+      authorization:
+        credentials:
+          name: technitium-metrics-token
+          key: token
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: technitium-metrics-secondary
+  labels:
+    app.kubernetes.io/name: technitium-metrics
+    monitoring-job: technitium-metrics-secondary
+spec:
+  ports:
+    - name: https
+      port: 53443
+      protocol: TCP
+      targetPort: 53443
+---
+apiVersion: v1
+kind: Endpoints
+metadata:
+  name: technitium-metrics-secondary
+subsets:
+  - addresses:
+      - ip: 192.168.10.12
+    ports:
+      - name: https
+        port: 53443
+        protocol: TCP
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: technitium-metrics-secondary
+spec:
+  jobLabel: monitoring-job
+  selector:
+    matchLabels:
+      monitoring-job: technitium-metrics-secondary
+  endpoints:
+    - port: https
+      scheme: https
+      path: /api/dashboard/metrics/text
+      interval: 60s
+      tlsConfig:
+        serverName: pve-tdns-02.dns.brwn.network
+      authorization:
+        credentials:
+          name: technitium-metrics-token
+          key: token

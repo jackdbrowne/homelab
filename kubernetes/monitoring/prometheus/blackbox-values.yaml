@@ -1,0 +1,63 @@
+config:
+  modules:
+    technitium_internal:
+      prober: dns
+      timeout: 5s
+      dns:
+        preferred_ip_protocol: ip4
+        query_name: kube.brwn.network
+        query_type: A
+        validate_answer_rrs:
+          fail_if_none_matches_regexp:
+            - '192\.168\.10\.20$'
+    technitium_public:
+      prober: dns
+      timeout: 5s
+      dns:
+        preferred_ip_protocol: ip4
+        query_name: example.com
+        query_type: A
+        validate_answer_rrs:
+          fail_if_none_matches_regexp:
+            - '\sIN\s+A\s+'
+    technitium_reverse:
+      prober: dns
+      timeout: 5s
+      dns:
+        preferred_ip_protocol: ip4
+        query_name: 1.10.168.192.in-addr.arpa
+        query_type: PTR
+        validate_answer_rrs:
+          fail_if_none_matches_regexp:
+            - 'unifi\.brwn\.network\.$'
+    technitium_blocking:
+      prober: dns
+      timeout: 5s
+      dns:
+        preferred_ip_protocol: ip4
+        query_name: doubleclick.net
+        query_type: A
+        valid_rcodes: [NXDOMAIN]
+    technitium_tls_primary:
+      prober: tcp
+      timeout: 5s
+      tcp:
+        preferred_ip_protocol: ip4
+        tls: true
+        tls_config:
+          server_name: pve-tdns-01.dns.brwn.network
+    technitium_tls_secondary:
+      prober: tcp
+      timeout: 5s
+      tcp:
+        preferred_ip_protocol: ip4
+        tls: true
+        tls_config:
+          server_name: pve-tdns-02.dns.brwn.network
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 128Mi

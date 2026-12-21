@@ -6,6 +6,19 @@ resources:
   - namespace.yaml
   - http-route.yaml
   - api-server-rules.yaml
+  - technitium-probes.yaml
+  - technitium-rules.yaml
+  - technitium-metrics.yaml
+
+configMapGenerator:
+  - name: technitium-dashboard
+    files:
+      - technitium-dashboard.json
+
+generatorOptions:
+  disableNameSuffixHash: true
+  labels:
+    grafana_dashboard: "1"
 
 helmCharts:
   - name: kube-prometheus-stack
@@ -15,3 +28,10 @@ helmCharts:
     namespace: prometheus
     valuesFile: values.yaml
     includeCRDs: true
+
+  - name: prometheus-blackbox-exporter
+    repo: https://prometheus-community.github.io/helm-charts
+    version: 12.0.0
+    releaseName: blackbox
+    namespace: prometheus
+    valuesFile: blackbox-values.yaml

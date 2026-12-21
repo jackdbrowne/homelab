@@ -1,0 +1,48 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: technitium-health
+spec:
+  groups:
+    - name: technitium-health
+      rules:
+        - alert: TechnitiumProbeFailed
+          expr: probe_success{job=~"technitium-(internal|public|reverse|blocking|tls-primary|tls-secondary)"} == 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Technitium probe failed on {{ $labels.instance }}"
+            description: "The {{ $labels.job }} check has failed for five minutes."
+        - alert: TechnitiumProbeMissing
+          expr: (count(probe_success{job=~"technitium-(internal|public|reverse|blocking|tls-primary|tls-secondary)"}) or vector(0)) < 10
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: Technitium monitoring targets are missing
+            description: Fewer than ten expected DNS and TLS probe series are present.
+        - alert: TechnitiumCertificateExpiring
+          expr: probe_ssl_earliest_cert_expiry{job=~"technitium-tls-(primary|secondary)"} - time() < 21 * 24 * 3600
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Technitium certificate expires soon on {{ $labels.instance }}"
+            description: The earliest certificate in the served chain expires within 21 days.
+        - alert: TechnitiumMetricsUnavailable
+          expr: up{job=~"technitium-metrics-.*"} == 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Technitium metrics unavailable on {{ $labels.instance }}"
+            description: The native metrics endpoint cannot be scraped; check connectivity, TLS and the read-only token.
+        - alert: TechnitiumMetricsTargetMissing
+          expr: (count(up{job=~"technitium-metrics-.*"}) or vector(0)) < 2
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: Technitium metrics targets are missing
+            description: Fewer than two expected native metrics targets are present.
