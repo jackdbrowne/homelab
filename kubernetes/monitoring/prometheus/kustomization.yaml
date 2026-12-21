@@ -9,6 +9,7 @@ resources:
   - technitium-probes.yaml
   - technitium-rules.yaml
   - technitium-metrics.yaml
+  - technitium-metrics-token-sealed-secret.yaml
 
 configMapGenerator:
   - name: technitium-dashboard

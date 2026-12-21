@@ -6,13 +6,12 @@ if the primary is unavailable, its per-node metrics are unavailable. The
 blackbox exporter independently checks DNS and TLS on each node. The dashboard
 is taken from the exporter's v2.2.0 release (Apache-2.0).
 
-Before deploying, create a dedicated Technitium API token with read-only
-Dashboard, DNS Client, Zones, and DHCP access; grant Zone: View on the zones
-to be reported. Technitium's DHCP is unused here, but the exporter still calls
-its lease API. Do not grant modify or delete permissions. Seal the token as the
-`token` key of the `technitium-metrics-token` Secret in the `prometheus`
-namespace and include the resulting SealedSecret in the Kustomization. Never
-commit the plaintext token. Verify the exporter reports both nodes.
+The dedicated Technitium API token uses read-only Dashboard, DNS Client, Zones,
+and DHCP access, with Zone: View on the reported zones. Technitium's DHCP is
+unused here, but the exporter still calls its lease API. Do not grant modify
+or delete permissions. The token is stored as the `token` key of the sealed
+`technitium-metrics-token` Secret in the `prometheus` namespace. Never commit
+the plaintext token. Verify the exporter reports both nodes after deployment.
 
 The upstream exporter v2.2.0 passes its token in API query parameters. HTTPS
 protects it in transit, but request URLs can disclose it in access logs or
