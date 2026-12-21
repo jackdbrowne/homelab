@@ -1,0 +1,64 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: technitium-health
+spec:
+  groups:
+    - name: technitium-health
+      rules:
+        - alert: TechnitiumProbeFailed
+          expr: probe_success{job=~"technitium-(internal|public|reverse|blocking|tls-primary|tls-secondary)"} == 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Technitium probe failed on {{ $labels.instance }}"
+            description: "The {{ $labels.job }} check has failed for five minutes."
+        - alert: TechnitiumProbeMissing
+          expr: (count(probe_success{job=~"technitium-(internal|public|reverse|blocking|tls-primary|tls-secondary)"}) or vector(0)) < 10
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: Technitium monitoring targets are missing
+            description: Fewer than ten expected DNS and TLS probe series are present.
+        - alert: TechnitiumCertificateExpiring
+          expr: probe_ssl_earliest_cert_expiry{job=~"technitium-tls-(primary|secondary)"} - time() < 21 * 24 * 3600
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Technitium certificate expires soon on {{ $labels.instance }}"
+            description: The earliest certificate in the served chain expires within 21 days.
+        - alert: TechnitiumExporterUnavailable
+          expr: up{job="technitium-exporter"} == 0 or absent(up{job="technitium-exporter"})
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: Technitium exporter is unavailable
+            description: Prometheus cannot scrape the exporter, or its target is missing.
+        - alert: TechnitiumApiUnavailable
+          expr: technitium_up{job="technitium-exporter"} == 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Technitium API unavailable for {{ $labels.server }}"
+            description: The exporter cannot read dashboard statistics from this node through the primary.
+        - alert: TechnitiumNodeMetricsMissing
+          expr: (count(technitium_up{job="technitium-exporter"}) or vector(0)) < 2
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: Technitium node metrics are missing
+            description: The exporter is not reporting both configured nodes.
+        - alert: TechnitiumResolutionHealthFailed
+          expr: technitium_health{job="technitium-exporter"} == 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Technitium resolution health failed for {{ $labels.server }}"
+            description: The exporter's DNS Client health check failed on this node.
