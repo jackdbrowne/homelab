@@ -1,6 +1,7 @@
 ---
 k3s_server_api_endpoint: 192.168.30.200
 k3s_server_api_port: 6443
+k3s_server_vip_enabled: false
 k3s_server_config_yaml: |
   disable:
     - coredns

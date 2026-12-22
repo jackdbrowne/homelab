@@ -7,16 +7,27 @@ server:
         - dir: /mnt/longhorn
           disk: /dev/sdb
           fstype: ext4
+      k3s_server_vip_enabled: true
       k3s_server_vip_interface: "ens18.30"
+      k3s_server_vip_vlan:
+        id: 30
+        parent: ens18
+        address: 192.168.30.101/24
     pve-k3s-02:
       ansible_host: 192.168.10.102
       disk_mounts:
         - dir: /mnt/longhorn
           disk: /dev/sdb
           fstype: ext4
+      k3s_server_vip_enabled: true
       k3s_server_vip_interface: "ens18.30"
+      k3s_server_vip_vlan:
+        id: 30
+        parent: ens18
+        address: 192.168.30.102/24
     kube1:
       ansible_host: 192.168.10.20
+      k3s_server_vip_enabled: false
       sysctl_params: {}
       k3s_node_taint: 
         - "hardware=rpi:NoSchedule"
