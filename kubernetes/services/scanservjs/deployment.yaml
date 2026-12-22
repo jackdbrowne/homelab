@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scanservjs
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: scanservjs
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: scanservjs
+    spec:
+      containers:
+        - name: scanservjs
+          image: sbs20/scanservjs:v3.3.0@sha256:7a0c0dfd546f483c2fe8c5ccdcd8fc96301a41fb0d4309747fc8268108defb6a
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: PAPERLESS_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: paperless-api-token
+                  key: token
+          volumeMounts:
+            - name: config
+              mountPath: /etc/scanservjs/config.local.js
+              subPath: config.local.js
+              readOnly: true
+            - name: config
+              mountPath: /etc/sane.d/airscan.conf
+              subPath: airscan.conf
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+      volumes:
+        - name: config
+          configMap:
+            name: scanservjs-config

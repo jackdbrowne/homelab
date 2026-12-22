@@ -1,0 +1,23 @@
+# Scanservjs
+
+The internal Gateway serves `https://scanner.brwn.network` through Authentik
+forward authentication. Add authorized users to the `Scanservjs Users` group in
+Authentik. The embedded outpost's provider list is managed in the Longhorn SSO
+blueprint alongside this application.
+
+The HP ENVY 6000 uses eSCL at `192.168.1.207`. Reserve that address in DHCP,
+or update `airscan.conf` if the printer's address changes. Multicast discovery
+is disabled, so scanning does not depend on mDNS across Kubernetes networks.
+
+After scanning, use the **Send to Paperless** file action. It posts the selected
+file to the Paperless API using the `paperless-api-token` SealedSecret. The
+Paperless account associated with the token controls document ownership and
+permissions. A successful upload means Paperless accepted the file for
+processing; check Paperless for processing errors. Scans stored by scanservjs
+are ephemeral and disappear when its pod is replaced, so download or upload
+files you wish to keep.
+
+To rotate the token, seal a Secret named `paperless-api-token` in namespace
+`scanservjs`, with a `token` key, using the cluster's Sealed Secrets public
+certificate. Commit only the resulting SealedSecret. The pod must be restarted
+following token rotation because environment variables are loaded at startup.
