@@ -8,7 +8,7 @@ spec:
       namespace: traefik
       sectionName: websecure
   hostnames:
-    - ha.brwn.network
+    - hass.brwn.network
   rules:
     - backendRefs:
         - name: home-assistant

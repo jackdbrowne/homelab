@@ -9,3 +9,4 @@ resources:
   - service.yaml
   - http-route.yaml
   - network-policy.yaml
+  - service-monitor.yaml
