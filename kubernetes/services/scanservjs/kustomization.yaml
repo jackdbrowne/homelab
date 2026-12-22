@@ -6,7 +6,6 @@ resources:
   - namespace.yaml
   - deployment.yaml
   - service.yaml
-  - auth-middleware.yaml
   - http-route.yaml
   - paperless-api-token-sealed.yaml
 

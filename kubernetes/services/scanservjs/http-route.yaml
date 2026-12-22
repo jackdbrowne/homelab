@@ -14,21 +14,7 @@ spec:
     - matches:
         - path:
             type: PathPrefix
-            value: /outpost.goauthentik.io
-      backendRefs:
-        - name: authentik-server
-          namespace: authentik
-          port: 80
-    - matches:
-        - path:
-            type: PathPrefix
             value: /
-      filters:
-        - type: ExtensionRef
-          extensionRef:
-            group: traefik.io
-            kind: Middleware
-            name: scanservjs-authentik
       backendRefs:
         - name: scanservjs
           port: 80

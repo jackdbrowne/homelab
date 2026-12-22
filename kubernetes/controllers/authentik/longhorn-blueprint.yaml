@@ -31,3 +31,10 @@ entries:
       order: 0
     attrs:
       enabled: true
+  # This list owns the embedded outpost's providers; add future proxy providers here.
+  - model: authentik_outposts.outpost
+    identifiers:
+      name: authentik Embedded Outpost
+    attrs:
+      providers:
+        - !KeyOf longhorn-provider

@@ -7,7 +7,6 @@ resources:
   - http-route.yaml
   - public-http-route.yaml
   - longhorn-reference-grant.yaml
-  - scanservjs-reference-grant.yaml
   - credentials-secret.yaml
   - sso-credentials-secret.yaml
   - postgres-cluster.yaml
@@ -25,8 +24,6 @@ configMapGenerator:
       - grafana-blueprint.yaml
       - argocd-blueprint.yaml
       - longhorn-blueprint.yaml
-      - scanservjs-blueprint.yaml
-      - embedded-outpost-blueprint.yaml
 
 generatorOptions:
   disableNameSuffixHash: true
