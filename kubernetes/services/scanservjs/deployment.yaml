@@ -4,6 +4,9 @@ metadata:
   name: scanservjs
 spec:
   replicas: 1
+  # A single scanner and ephemeral output must not be shared by overlapping pods.
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: scanservjs

@@ -15,7 +15,8 @@ Paperless account associated with the token controls document ownership and
 permissions. A successful upload means Paperless accepted the file for
 processing; check Paperless for processing errors. Scans stored by scanservjs
 are ephemeral and disappear when its pod is replaced, so download or upload
-files you wish to keep.
+files you wish to keep. Updates replace the pod without running two scanner
+instances at once, causing a brief interruption.
 
 To rotate the token, seal a Secret named `paperless-api-token` in namespace
 `scanservjs`, with a `token` key, using the cluster's Sealed Secrets public
