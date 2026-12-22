@@ -19,5 +19,7 @@ files you wish to keep.
 
 To rotate the token, seal a Secret named `paperless-api-token` in namespace
 `scanservjs`, with a `token` key, using the cluster's Sealed Secrets public
-certificate. Commit only the resulting SealedSecret. The pod must be restarted
-following token rotation because environment variables are loaded at startup.
+certificate. Commit only the resulting SealedSecret. Reloader normally restarts
+the pod when the Secret changes because environment variables are loaded at
+startup. Verify the restart; if Reloader was unavailable during the change,
+restart the pod manually. A restart removes any scans still stored in the pod.

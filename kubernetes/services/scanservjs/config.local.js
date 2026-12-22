@@ -1,4 +1,4 @@
-const fs = require('fs/promises');
+const { openAsBlob } = require('fs');
 const path = require('path');
 
 module.exports = {
@@ -8,9 +8,11 @@ module.exports = {
       async execute(fileInfo) {
         const data = new FormData();
         const filename = path.basename(fileInfo.fullname);
-        data.append('document', new Blob([await fs.readFile(fileInfo.fullname)]), filename);
+        data.append('document', await openAsBlob(fileInfo.fullname), filename);
         const response = await fetch('http://paperless-paperless-ngx.paperless.svc.cluster.local/api/documents/post_document/', {
           method: 'POST',
+          redirect: 'error',
+          signal: AbortSignal.timeout(120000),
           headers: {
             Authorization: `Token ${process.env.PAPERLESS_API_TOKEN}`,
             Host: 'paperless-paperless-ngx',
