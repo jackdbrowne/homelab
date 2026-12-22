@@ -19,5 +19,35 @@ entries:
       name: authentik Embedded Outpost
     attrs:
       providers:
-        - !Find [authentik_providers_proxy.proxyprovider, [name, Longhorn Forward Auth]]
-        - !Find [authentik_providers_proxy.proxyprovider, [name, Scanservjs Forward Auth]]
+        # The dependency meta model does not propagate validation failures.
+        # A missing expected binding resolves to null and rejects the outpost update.
+        - !If
+          - !Condition
+            - AND
+            - !Find [authentik_core.group, [name, Longhorn Admins]]
+            - !Find [authentik_core.application, [slug, longhorn], [provider, !Find [authentik_providers_proxy.proxyprovider, [name, Longhorn Forward Auth]]]]
+            - !Find
+              - authentik_policies.policybinding
+              - [target, !Find [authentik_core.application, [slug, longhorn]]]
+              - [group, !Find [authentik_core.group, [name, Longhorn Admins]]]
+              - [order, 0]
+              - [enabled, true]
+              - [negate, false]
+              - [dry_run, false]
+          - !Find [authentik_providers_proxy.proxyprovider, [name, Longhorn Forward Auth]]
+          - null
+        - !If
+          - !Condition
+            - AND
+            - !Find [authentik_core.group, [name, Scanservjs Users]]
+            - !Find [authentik_core.application, [slug, scanservjs], [provider, !Find [authentik_providers_proxy.proxyprovider, [name, Scanservjs Forward Auth]]]]
+            - !Find
+              - authentik_policies.policybinding
+              - [target, !Find [authentik_core.application, [slug, scanservjs]]]
+              - [group, !Find [authentik_core.group, [name, Scanservjs Users]]]
+              - [order, 0]
+              - [enabled, true]
+              - [negate, false]
+              - [dry_run, false]
+          - !Find [authentik_providers_proxy.proxyprovider, [name, Scanservjs Forward Auth]]
+          - null
