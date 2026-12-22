@@ -1,0 +1,23 @@
+version: 1
+metadata:
+  name: Embedded Outpost Providers
+entries:
+  # Apply the provider blueprints before resolving their names below.
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: Longhorn SSO
+      required: true
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: Scanservjs SSO
+      required: true
+  # This blueprint owns the complete provider list for the embedded outpost.
+  - model: authentik_outposts.outpost
+    identifiers:
+      name: authentik Embedded Outpost
+    attrs:
+      providers:
+        - !Find [authentik_providers_proxy.proxyprovider, [name, Longhorn Forward Auth]]
+        - !Find [authentik_providers_proxy.proxyprovider, [name, Scanservjs Forward Auth]]

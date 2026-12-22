@@ -2,7 +2,7 @@
 
 The internal Gateway serves `https://scanner.brwn.network` through Authentik
 forward authentication. Add authorized users to the `Scanservjs Users` group in
-Authentik. The embedded outpost's provider list is managed in the Longhorn SSO
+Authentik. The embedded outpost's provider list is managed in the shared outpost
 blueprint alongside this application.
 
 The HP ENVY 6000 uses eSCL at `192.168.1.207`. Reserve that address in DHCP,

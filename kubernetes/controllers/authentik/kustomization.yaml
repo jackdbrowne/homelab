@@ -25,6 +25,8 @@ configMapGenerator:
       - grafana-blueprint.yaml
       - argocd-blueprint.yaml
       - longhorn-blueprint.yaml
+      - scanservjs-blueprint.yaml
+      - embedded-outpost-blueprint.yaml
 
 generatorOptions:
   disableNameSuffixHash: true
