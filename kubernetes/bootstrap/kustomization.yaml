@@ -35,3 +35,4 @@ resources:
   - obsidian-livesync-app.yaml
   - it-tools-app.yaml
   - unifi-app.yaml
+  - home-assistant-app.yaml
