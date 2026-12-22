@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: jellyfin
+
+resources:
+  - namespace.yaml
+  - pvc.yaml
+  - deployment.yaml
+  - service.yaml
+  - http-route.yaml
+
+configMapGenerator:
+  - name: jellyfin-encoding-defaults
+    files:
+      - encoding.xml
+
+images:
+  - name: ghcr.io/jellyfin/jellyfin
+    newTag: "12.4"
+    digest: sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771

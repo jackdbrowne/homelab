@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<EncodingOptions>
+  <HardwareAccelerationType>qsv</HardwareAccelerationType>
+  <QsvDevice>/dev/dri/renderD128</QsvDevice>
+  <EnableHardwareEncoding>true</EnableHardwareEncoding>
+  <HardwareDecodingCodecs>
+    <string>h264</string>
+    <string>hevc</string>
+  </HardwareDecodingCodecs>
+</EncodingOptions>
