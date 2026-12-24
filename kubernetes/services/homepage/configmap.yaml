@@ -22,12 +22,19 @@ data:
         - Gitea:
             href: https://gitea.brwn.network
             icon: gitea.png
+        - IT-Tools:
+            href: https://it-tools.brwn.network
+            icon: it-tools.png
         - Mealie:
             href: https://mealie.brwn.network
             icon: mealie.png
+        - OpenTodo:
+            href: https://opentodo.brwn.network
         - Paperless-ngx:
             href: https://paperless.brwn.network
             icon: paperless-ngx.png
+        - Scanner:
+            href: https://scanner.brwn.network
     - Infrastructure:
         - Argo CD:
             href: https://argocd.brwn.network
@@ -44,3 +51,6 @@ data:
         - Prometheus:
             href: https://prometheus.brwn.network
             icon: prometheus.png
+        - UniFi:
+            href: https://unifi.brwn.network
+            icon: unifi.png
