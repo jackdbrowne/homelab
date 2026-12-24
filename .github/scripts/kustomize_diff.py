@@ -4,6 +4,7 @@
 import difflib
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -64,8 +65,29 @@ def render(root, path):
     return yaml.safe_dump_all(documents, sort_keys=True, allow_unicode=True).splitlines(keepends=True)
 
 
-def compare_components(base, merged):
-    paths = sorted(kustomizations(base) | kustomizations(merged))
+def changed_files(base_rev, merge_rev):
+    output = run(
+        "git", "diff", "--name-only", "--no-renames", "-z", base_rev, merge_rev,
+        "--", "kubernetes/",
+    ).stdout
+    return {Path(os.fsdecode(name)) for name in output.split(b"\0") if name}
+
+
+def affected_components(base, merged, files):
+    components = kustomizations(base) | kustomizations(merged)
+    affected = set()
+    for path in files:
+        owners = {component for component in components if path.is_relative_to(component)}
+        if not owners:
+            # Shared files outside component directories may affect multiple builds.
+            print(f"Shared Kubernetes input changed: {path}; rendering all components", flush=True)
+            return components
+        affected.update(owners)
+    return affected
+
+
+def compare_components(base, merged, files):
+    paths = sorted(affected_components(base, merged, files))
     changes = []
     for path in paths:
         print(f"Rendering {path}", flush=True)
@@ -77,13 +99,22 @@ def compare_components(base, merged):
 
 
 def compare_revisions(base_rev, merge_rev):
+    # The event's base SHA can lag behind the synthetic merge when main moves.
+    # Use the merge's first parent so upstream changes are never attributed to the PR.
+    merge_base = run("git", "rev-parse", "--verify", f"{merge_rev}^1").stdout.strip().decode("ascii")
+    if base_rev != merge_base:
+        print("Event base differs from the merge base; using the merge's first parent", flush=True)
+    base_rev = merge_base
+    files = changed_files(base_rev, merge_rev)
+    if not files:
+        return []
     with tempfile.TemporaryDirectory(prefix="kustomize-diff-") as temp:
         base, merged = Path(temp) / "base", Path(temp) / "merged"
         base.mkdir()
         merged.mkdir()
         extract_revision(base_rev, base)
         extract_revision(merge_rev, merged)
-        return compare_components(base, merged)
+        return compare_components(base, merged, files)
 
 
 def main():

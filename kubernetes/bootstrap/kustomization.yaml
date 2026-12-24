@@ -34,5 +34,7 @@ resources:
   - opentodo-app.yaml
   - obsidian-livesync-app.yaml
   - it-tools-app.yaml
+  - scanservjs-app.yaml
   - unifi-app.yaml
+  - homepage-app.yaml
   - home-assistant-app.yaml
