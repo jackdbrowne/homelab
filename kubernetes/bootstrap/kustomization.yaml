@@ -37,3 +37,4 @@ resources:
   - scanservjs-app.yaml
   - unifi-app.yaml
   - homepage-app.yaml
+  - home-assistant-app.yaml
