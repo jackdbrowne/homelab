@@ -101,11 +101,10 @@ def compare_components(base, merged, files):
 def compare_revisions(base_rev, merge_rev):
     # The event's base SHA can lag behind the synthetic merge when main moves.
     # Use the merge's first parent so upstream changes are never attributed to the PR.
-    base_commit = run("git", "rev-parse", "--verify", f"{base_rev}^{{commit}}").stdout.strip()
-    merge_base = run("git", "rev-parse", "--verify", f"{merge_rev}^1").stdout.strip()
-    if base_commit != merge_base:
+    merge_base = run("git", "rev-parse", "--verify", f"{merge_rev}^1").stdout.strip().decode("ascii")
+    if base_rev != merge_base:
         print("Event base differs from the merge base; using the merge's first parent", flush=True)
-    base_rev = merge_base.decode("ascii")
+    base_rev = merge_base
     files = changed_files(base_rev, merge_rev)
     if not files:
         return []
