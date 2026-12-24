@@ -4,3 +4,7 @@ disable_bluetooth: true
 disable_snapd: true
 disable_swap: true
 disk_mounts: []
+
+# Opt in only on hosts that do not use multipath storage.
+disable_multipath: false
+multipath_allow_existing_maps: false

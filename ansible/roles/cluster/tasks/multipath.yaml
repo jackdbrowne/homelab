@@ -1,0 +1,51 @@
+---
+- name: Find active multipath device maps
+  ansible.builtin.shell: |
+    for device in /sys/class/block/dm-*; do
+      [ -r "$device/dm/uuid" ] || continue
+      read -r uuid < "$device/dm/uuid"
+      case "$uuid" in
+        mpath-*) cat "$device/dm/name" ;;
+      esac
+    done
+  args:
+    executable: /bin/sh
+  check_mode: false
+  changed_when: false
+  register: multipath_maps
+
+- name: Require explicit acknowledgement of existing multipath maps
+  ansible.builtin.assert:
+    that:
+      - multipath_maps.stdout_lines | length == 0 or multipath_allow_existing_maps | bool
+    fail_msg: >-
+      Multipath maps exist: {{ multipath_maps.stdout_lines | join(', ') }}.
+      Check their devices and users before explicitly allowing existing maps.
+      See LONGHORN-MULTIPATH.md.
+
+- name: Check multipath systemd units
+  ansible.builtin.command:
+    argv:
+      - systemctl
+      - show
+      - --property=LoadState
+      - --value
+      - "{{ item }}"
+  loop:
+    - multipathd.socket
+    - multipathd.service
+  check_mode: false
+  changed_when: false
+  register: multipath_units
+
+- name: Stop, disable and mask installed multipath units
+  ansible.builtin.systemd_service:
+    name: "{{ item.item }}"
+    enabled: false
+    masked: true
+    state: stopped
+  loop: "{{ multipath_units.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.stdout | trim != 'not-found'
+  throttle: 1
