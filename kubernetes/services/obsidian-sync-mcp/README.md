@@ -1,0 +1,9 @@
+# Obsidian Sync MCP
+
+The internal gateway serves the authenticated MCP endpoint at `https://obsidian-mcp.brwn.network/mcp`. The MCP server connects to the `obsidiannotes` CouchDB database with the manually managed `obsidian-sync-user` Secret. Its `obsidian-sync-mcp-auth` SealedSecret contains the password for OAuth login and direct bearer-token authentication. An authorized MCP client can create, edit, move, and delete vault notes.
+
+Before starting the MCP server, finish configuring the existing Obsidian vault to synchronize with `obsidiannotes` and wait for the initial sync to complete. The server's first connection to an empty database can initialize LiveSync metadata; letting the Obsidian plugin initialize it first avoids mismatched encryption or path settings.
+
+After the first sync, create the `obsidian-vault-config` Secret in the `obsidian-livesync` namespace using your preferred secret-management workflow. Its `vault-name` and `passphrase` keys are required. For a vault using an independent ID derivation key with path obfuscation, add `recovery-code` with the value from the plugin's **Show current recovery code**. Do not put these values in Git or shell history. After changing either this Secret or the manually managed CouchDB credentials, restart the MCP Deployment to load the updated environment. Store the passphrase and recovery code separately for disaster recovery.
+
+The server persists OAuth tokens and its encrypted search metadata on a 1 GiB Longhorn volume, uses one replica, and is reachable through the internal gateway only. Protect and back up the volume as appropriate; client credentials persist there. The upstream server does not expose native Prometheus metrics. Kubernetes workload and container metrics remain available through the cluster monitoring stack.

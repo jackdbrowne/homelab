@@ -33,6 +33,7 @@ resources:
   - vikunja-app.yaml
   - opentodo-app.yaml
   - obsidian-livesync-app.yaml
+  - obsidian-sync-mcp-app.yaml
   - it-tools-app.yaml
   - scanservjs-app.yaml
   - unifi-app.yaml
