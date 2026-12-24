@@ -16,9 +16,48 @@ spec:
     spec:
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: 60
+      initContainers:
+        - name: seed-configuration
+          image: ghcr.io/home-assistant/home-assistant
+          command:
+            - python3
+            - -c
+            - |
+              from contextlib import suppress
+              from os import link
+              from os.path import lexists
+              from pathlib import Path
+              from tempfile import NamedTemporaryFile
+
+              config_dir = Path("/config")
+              existing_config = ("configuration.yaml", ".storage", ".HA_VERSION", ".HA_RESTORE")
+              if any(lexists(config_dir / name) for name in existing_config):
+                  raise SystemExit(0)
+
+              contents = Path("/bootstrap/configuration.yaml").read_bytes()
+              (config_dir / "themes").mkdir(exist_ok=True)
+              for name, initial_value in (
+                  ("automations.yaml", "[]\n"),
+                  ("scripts.yaml", "{}\n"),
+                  ("scenes.yaml", "[]\n"),
+              ):
+                  with suppress(FileExistsError), (config_dir / name).open("x") as file:
+                      file.write(initial_value)
+
+              # Publish the complete file without overwriting a concurrent write.
+              with NamedTemporaryFile(dir=config_dir) as temporary:
+                  temporary.write(contents)
+                  temporary.flush()
+                  link(temporary.name, config_dir / "configuration.yaml")
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: initial-config
+              mountPath: /bootstrap
+              readOnly: true
       containers:
         - name: home-assistant
-          image: ghcr.io/home-assistant/home-assistant:2026.12.3@sha256:fa89e5dd48140095bf5294949a4c8fdf5fd1bcf25bd2ef5b94638a68a140bbae
+          image: ghcr.io/home-assistant/home-assistant
           env:
             - name: TZ
               value: Europe/London
@@ -51,3 +90,6 @@ spec:
         - name: config
           persistentVolumeClaim:
             claimName: home-assistant-config
+        - name: initial-config
+          configMap:
+            name: home-assistant-initial-config
