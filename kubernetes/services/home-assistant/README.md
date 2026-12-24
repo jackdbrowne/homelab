@@ -27,8 +27,9 @@ Deployment before using the range. Save, then open <https://hass.brwn.network>
 and confirm the settings in Home Assistant.
 [Home Assistant reverse proxy settings](https://www.home-assistant.io/integrations/http/#reverse-proxies)
 
-## Prometheus scraping
+## Optional Prometheus scraping
 
+Enable scraping after Home Assistant onboarding and token setup. Once enabled,
 Prometheus scrapes the in-cluster Service every 60 seconds using a Home Assistant
 bearer token. The bundled `TargetDown` alert excludes this scrape job.
 
@@ -58,8 +59,18 @@ bearer token. The bundled `TargetDown` alert excludes this scrape job.
        --format yaml > kubernetes/services/home-assistant/prometheus-token-sealed-secret.yaml
    ```
 
-3. Add the generated SealedSecret to this component's `kustomization.yaml`.
-   After sync, check that the `home-assistant` job is **UP** in Prometheus
+3. Add both entries under `resources` in this component's `kustomization.yaml`
+   and commit the generated SealedSecret alongside that change.
+
+   ```yaml
+     - prometheus-token-sealed-secret.yaml
+     - service-monitor.yaml
+   ```
+
+   Argo CD applies the ServiceMonitor in sync wave 1, after the SealedSecret
+   in wave 0 becomes healthy.
+
+4. After sync, check that the `home-assistant` job is **UP** in Prometheus
    Targets and query `hass_sensor_timestamp_seconds` for the backup sensor
    after the first successful automatic backup.
 

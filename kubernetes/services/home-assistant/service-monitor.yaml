@@ -2,6 +2,8 @@ apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
   name: home-assistant
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
 spec:
   jobLabel: monitoring-job
   selector:
