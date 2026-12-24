@@ -11,20 +11,41 @@ or device requirements before adding it.
 
 ## First start
 
-After the Application syncs, open a local port forward for onboarding.
+On a fresh volume, the init container copies
+[the initial configuration](initial-configuration.yaml) into writable
+`/config` before Home Assistant starts. The seed trusts Cilium's configured
+IPv4 pod pool, `172.16.0.0/14`. The ingress NetworkPolicy allows the Traefik
+and Prometheus pods to reach port 8123. Keep the seed in step with the pod
+pool if that range changes.
+
+Open <https://hass.brwn.network> when the new pod is ready, create the owner
+account, and confirm the HTTP server settings. Home Assistant 2026.12
+imports the seed's `http:` block as a trial and reverts it after five minutes
+unless an admin confirms it. After confirming, remove the migrated `http:`
+block from the writable `/config/configuration.yaml`. Home Assistant
+keeps the accepted settings in its persistent application state.
+Check that first-boot YAML import is still supported when upgrading the
+pinned Home Assistant image.
+[Home Assistant HTTP settings](https://www.home-assistant.io/integrations/http/#migrating-from-yaml)
+
+### Direct access and restore
+
+The seed skips volumes with an existing configuration, Home Assistant
+state, or restore marker. A Home Assistant backup taken after confirming the
+proxy settings restores those settings with the rest of the configuration.
+
+If the trial expires, or to upload a backup during onboarding, open a
+local port forward.
 
 ```sh
 kubectl -n home-assistant port-forward svc/home-assistant 8123:8123
 ```
 
-Open <http://localhost:8123> and complete onboarding. Go to **Settings >
-System > Network**, then **HTTP server settings**. Enable **Trust
-X-Forwarded-For** and set **Trusted proxies** to the range used by Traefik's
-pods. This repo configures Cilium's IPv4 pod pool as `172.16.0.0/14`. The ingress
-NetworkPolicy allows the Traefik and Prometheus pods to reach port 8123.
-Check that Traefik still uses that pool and the policy still matches its
-Deployment before using the range. Save, then open <https://hass.brwn.network>
-and confirm the settings in Home Assistant.
+Open <http://localhost:8123> to complete onboarding or restore your backup.
+To set up Traefik manually, go to **Settings > System > Network > HTTP server
+settings**. Enable **Trust X-Forwarded-For**, add `172.16.0.0/14` under
+**Trusted proxies**, and save. Then open <https://hass.brwn.network> and
+confirm the settings.
 [Home Assistant reverse proxy settings](https://www.home-assistant.io/integrations/http/#reverse-proxies)
 
 ## Optional Prometheus scraping

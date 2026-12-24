@@ -9,3 +9,13 @@ resources:
   - service.yaml
   - http-route.yaml
   - network-policy.yaml
+
+configMapGenerator:
+  - name: home-assistant-initial-config
+    files:
+      - configuration.yaml=initial-configuration.yaml
+
+images:
+  - name: ghcr.io/home-assistant/home-assistant
+    newTag: "2026.12.3"
+    digest: sha256:fa89e5dd48140095bf5294949a4c8fdf5fd1bcf25bd2ef5b94638a68a140bbae
