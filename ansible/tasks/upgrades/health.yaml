@@ -32,6 +32,7 @@
   ansible.builtin.command:
     argv: [k3s, kubectl, '--server=https://{{ k3s_server_api_endpoint }}:{{ k3s_server_api_port }}', -n, kube-system, wait, '--for=condition=Ready', 'pod/kube-vip-{{ item }}', '--timeout=120s']
   loop: '{{ groups["server"] }}'
+  when: hostvars[item].k3s_server_vip_enabled | default(false) | bool
   changed_when: false
 
 - name: Wait for Cilium and CoreDNS workloads

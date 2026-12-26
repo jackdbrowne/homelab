@@ -1,0 +1,40 @@
+---
+- name: Read the existing kube-vip mirror pod UID
+  ansible.builtin.command:
+    argv: [k3s, kubectl, '--server=https://{{ k3s_server_api_endpoint }}:{{ k3s_server_api_port }}', -n, kube-system, get, pod, 'kube-vip-{{ inventory_hostname }}', '-o=jsonpath={.metadata.uid}']
+  delegate_to: '{{ groups["server"][0] }}'
+  register: upgrade_old_vip_pod
+  changed_when: false
+
+- name: Render the pinned kube-vip static pod manifest
+  ansible.builtin.template:
+    src: ../../roles/k3s_server/templates/kube-vip.pod.yaml.j2
+    dest: /var/lib/rancher/k3s/agent/pod-manifests/kube-vip.yaml
+    owner: root
+    group: root
+    mode: '0644'
+  register: upgrade_kube_vip_manifest
+
+- name: Check replacement kube-vip pod after a manifest change
+  when: upgrade_kube_vip_manifest.changed
+  block:
+    - name: Read the desired kube-vip image from the template
+      ansible.builtin.set_fact:
+        upgrade_kube_vip_image: "{{ (lookup('template', '../../roles/k3s_server/templates/kube-vip.pod.yaml.j2') | from_yaml).spec.containers[0].image }}"
+    - name: Wait for a new mirror pod with the desired image to become Ready
+      ansible.builtin.command:
+        argv: [k3s, kubectl, '--server=https://{{ k3s_server_api_endpoint }}:{{ k3s_server_api_port }}', -n, kube-system, get, pod, 'kube-vip-{{ inventory_hostname }}', '-o=jsonpath={.metadata.uid}{" "}{.spec.containers[0].image}{" "}{.status.containerStatuses[0].ready}']
+      delegate_to: '{{ groups["server"][0] }}'
+      register: upgrade_kube_vip_pod
+      retries: 36
+      delay: 5
+      until:
+        - upgrade_kube_vip_pod.rc == 0
+        - upgrade_kube_vip_pod.stdout.split() | length == 3
+        - upgrade_kube_vip_pod.stdout.split()[0] != upgrade_old_vip_pod.stdout
+        - upgrade_kube_vip_pod.stdout.split()[1] == upgrade_kube_vip_image
+        - upgrade_kube_vip_pod.stdout.split()[2] == 'true'
+      changed_when: false
+    - name: Wait for cluster health before continuing
+      ansible.builtin.import_tasks: health.yaml
+      delegate_to: '{{ groups["server"][0] }}'

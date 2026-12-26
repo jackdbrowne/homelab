@@ -1,0 +1,52 @@
+---
+- name: Require a supported binary architecture
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.architecture == 'x86_64' or ansible_facts.architecture is search('aarch64') or (ansible_facts.architecture is search('arm') and ansible_facts.userspace_bits == '64')
+
+- name: Read the installed K3s binary version
+  ansible.builtin.command:
+    argv: [k3s, --version]
+  register: upgrade_installed_k3s
+  changed_when: false
+
+- name: Read the running K3s node version
+  ansible.builtin.command:
+    argv: [k3s, kubectl, '--server=https://{{ k3s_server_api_endpoint }}:{{ k3s_server_api_port }}', get, node, '{{ inventory_hostname }}', '-o=jsonpath={.status.nodeInfo.kubeletVersion}']
+  delegate_to: '{{ groups["server"][0] }}'
+  register: upgrade_running_k3s
+  changed_when: false
+
+- name: Determine whether K3s needs reconciliation
+  ansible.builtin.set_fact:
+    upgrade_k3s_needed: "{{ upgrade_installed_k3s.stdout_lines[0].split()[2] != k3s_version or upgrade_running_k3s.stdout != k3s_version }}"
+
+- name: Reconcile a changed K3s version
+  when: upgrade_k3s_needed | bool
+  block:
+    - name: Require a verified restore plan before upgrading K3s
+      ansible.builtin.assert:
+        that: upgrade_restore_plan_confirmed | default(false) | bool
+        fail_msg: Verify independent backups and the restore plan, then set upgrade_restore_plan_confirmed=true.
+    - name: Save a local etcd snapshot before changing this server
+      ansible.builtin.command:
+        argv: [k3s, etcd-snapshot, save, --name, pre-ansible-upgrade]
+      changed_when: true
+    - name: Download the pinned K3s binary for this server
+      ansible.builtin.import_tasks: ../../roles/k3s_prereq/tasks/download.yaml
+    - name: Restart K3s to load the desired version
+      ansible.builtin.service:
+        name: k3s
+        state: restarted
+    - name: Wait for cluster health before continuing
+      ansible.builtin.import_tasks: health.yaml
+      delegate_to: '{{ groups["server"][0] }}'
+    - name: Verify the node reports the desired K3s version
+      ansible.builtin.command:
+        argv: [k3s, kubectl, '--server=https://{{ k3s_server_api_endpoint }}:{{ k3s_server_api_port }}', get, node, '{{ inventory_hostname }}', '-o=jsonpath={.status.nodeInfo.kubeletVersion}']
+      delegate_to: '{{ groups["server"][0] }}'
+      register: upgraded_k3s_version
+      retries: 30
+      delay: 10
+      until: upgraded_k3s_version.rc == 0 and upgraded_k3s_version.stdout == k3s_version
+      changed_when: false
