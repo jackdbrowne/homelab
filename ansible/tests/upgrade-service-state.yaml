@@ -1,0 +1,71 @@
+---
+- name: Test K3s service decisions without a cluster
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    k3s_server_force_restart: false
+    k3s_version: v1.37.1+k3s1
+    k3s_server_running_version:
+      stdout: v1.37.1+k3s1
+  tasks:
+    - name: Test unchanged inputs
+      ansible.builtin.import_tasks: ../roles/k3s_server/tasks/service_state.yaml
+    - ansible.builtin.assert:
+        that: k3s_server_service_state == 'started'
+
+    - name: Simulate a changed K3s download
+      ansible.builtin.set_fact:
+        k3s_download_x64: {changed: true}
+    - ansible.builtin.import_tasks: ../roles/k3s_server/tasks/service_state.yaml
+    - ansible.builtin.assert:
+        that: k3s_server_service_state == 'restarted'
+
+    - name: Simulate a changed K3s config
+      ansible.builtin.set_fact:
+        k3s_download_x64: {changed: false}
+        k3s_server_config_result: {changed: true}
+    - ansible.builtin.import_tasks: ../roles/k3s_server/tasks/service_state.yaml
+    - ansible.builtin.assert:
+        that: k3s_server_service_state == 'restarted'
+
+    - name: Simulate a changed registry config
+      ansible.builtin.set_fact:
+        k3s_server_config_result: {changed: false}
+        k3s_prereq_registries: {changed: true}
+    - ansible.builtin.import_tasks: ../roles/k3s_server/tasks/service_state.yaml
+    - ansible.builtin.assert:
+        that: k3s_server_service_state == 'restarted'
+
+    - name: Simulate changed kubelet configuration
+      ansible.builtin.set_fact:
+        k3s_prereq_registries: {changed: false}
+        k3s_prereq_kubelet: {changed: true}
+    - ansible.builtin.import_tasks: ../roles/k3s_server/tasks/service_state.yaml
+    - ansible.builtin.assert:
+        that: k3s_server_service_state == 'restarted'
+
+    - name: Simulate a changed service file
+      ansible.builtin.set_fact:
+        k3s_prereq_kubelet: {changed: false}
+        k3s_service: {changed: true}
+    - ansible.builtin.import_tasks: ../roles/k3s_server/tasks/service_state.yaml
+    - ansible.builtin.assert:
+        that: k3s_server_service_state == 'restarted'
+
+    - name: Simulate a running version that needs reconciliation
+      ansible.builtin.set_fact:
+        k3s_prereq_registries: {changed: false}
+        k3s_service: {changed: false}
+        k3s_server_running_version: {stdout: 'v1.36.0+k3s1'}
+    - ansible.builtin.import_tasks: ../roles/k3s_server/tasks/service_state.yaml
+    - ansible.builtin.assert:
+        that: k3s_server_service_state == 'restarted'
+
+    - name: Simulate the provisioning default
+      ansible.builtin.set_fact:
+        k3s_server_force_restart: true
+        k3s_server_running_version: {stdout: 'v1.37.1+k3s1'}
+    - ansible.builtin.import_tasks: ../roles/k3s_server/tasks/service_state.yaml
+    - ansible.builtin.assert:
+        that: k3s_server_service_state == 'restarted'

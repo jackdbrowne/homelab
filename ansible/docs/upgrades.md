@@ -1,64 +1,75 @@
-# Infrastructure upgrades
+# Ansible-managed infrastructure upgrades
 
-`upgrade.yaml` reconciles the K3s version, kube-vip static-pod template, and
-Gateway API bundle declared in the checkout. A merged PR does not deploy changes.
-Run from `ansible/` with the normal inventory, vault access and SSH privileges.
-Review release notes, the upgrade path, compatibility and the versions in the
-checkout first. This playbook does not provision hosts or upgrade OS packages.
+`upgrade.yaml` reconciles the repository's existing Ansible roles against a
+running cluster. It uses the versions and configuration in the checkout, so
+merging a change alone does not apply it. Run from `ansible/` with the configured
+inventory, vault access and SSH privileges. Review the changes and upstream
+upgrade or rollback guidance before running it.
 
-Before a maintenance window, check cluster and storage health, ensure console
-access and a tested recovery plan, and preserve a restorable etcd snapshot
-outside the cluster. Back up workload data separately: an etcd snapshot does
-not contain volume data. Confirm the cluster can tolerate a server restart and
-plan workload handling. The playbook does not drain nodes or test application
-traffic. Do not use `--limit`, tags, or `--start-at-task` to bypass its gates.
+The playbook runs the server roles (`k3s_prereq`, `helm` and `k3s_server`) on
+one server at a time. It then reconciles monitoring CRDs and the cluster-level
+`cilium`, `coredns`, `sealed_secrets` and `argocd` roles. These are the same roles
+used during provisioning: their tasks can update packages, files, services,
+networking, CRDs, secrets and Kubernetes resources. Argo CD may also reconcile
+resources affected by the chart roles. Read the role changes and rendered
+resources before applying them; this is not a version-only update.
 
-Preview the tasks and check syntax without changing hosts:
+The host `cluster` role is intentionally excluded: it includes disk formatting,
+OS package upgrades and possible reboots. Provisioning and OS maintenance need
+their own review and procedure. Likewise, GitOps applications are normally
+managed by Argo CD, not this playbook. When adding a new Ansible role, decide
+whether it is safe for a rolling server or cluster-level upgrade before adding
+it to the relevant role list in `upgrade.yaml`; do not put provisioning-only
+tasks in the routine path.
+
+## Before running
+
+1. Review the exact checkout, roles, inventory, release notes and upgrade paths.
+   Confirm that cluster-level role reconciliation and any CRD changes are safe.
+2. Verify API, etcd, nodes, storage and workloads are healthy. Confirm that the
+   cluster can tolerate a server restart; decide how to handle its workloads.
+   The playbook does not drain nodes or exercise application traffic.
+3. Verify independent, restorable etcd and workload backups, console access and
+   a recovery plan. An etcd snapshot does not back up application volumes.
+4. Inspect the task list and syntax. Avoid `--diff` when secrets could appear
+   in output. The role list is dynamic, so `--list-tasks` does not expand every
+   role task; inspect those files separately.
 
 ```sh
 ansible-playbook upgrade.yaml --syntax-check
 ansible-playbook upgrade.yaml --list-tasks
 ```
 
-To reconcile the checkout:
+## Reconcile
 
 ```sh
 ansible-playbook upgrade.yaml -e upgrade_restore_plan_confirmed=true
 ```
 
-The confirmation means the operator has verified independent backups and the
-restore plan. It is required only if K3s needs reconciliation. The playbook
-intentionally rejects check mode: service restarts, static-pod replacement and
-CRD reconciliation cannot be safely simulated by this workflow.
+That flag records the operator's confirmation of the recovery plan; the playbook
+does not create or verify backups. Run against the full server inventory. Do
+not use `--limit`, tags or `--start-at-task` to bypass health gates. Check mode
+is rejected because it cannot safely simulate service restarts, static-pod
+replacement or CRD reconciliation.
 
-The playbook checks all server versions and requires the restore-plan confirmation
-before making any changes if a K3s version differs. It then checks health and
-processes servers one at a time. It compares the
-installed binary and running node version with the pinned K3s version; if either
-differs, it saves a local etcd snapshot on that server, downloads the pinned
-binary and restarts K3s. Local snapshots are not independently verified backups.
-A matching version does not trigger a K3s restart. Review the upgrade path yourself;
-the playbook does not determine whether a version change or downgrade is safe.
+The server play checks health before and after every server and stops on failure.
+The K3s role retains the existing provisioning behavior by default; in this
+playbook's reconciliation mode, it restarts K3s when its binary, runtime
+version, service, server config, registry or kubelet config changed. If a
+kube-vip static-pod manifest changes, it waits for a replacement Ready pod and
+checks health before continuing. Other role tasks may still make changes on a
+repeat run; review their individual behavior rather than assuming a full no-op.
 
-On servers with `k3s_server_vip_enabled`, it renders the kube-vip static-pod
-manifest. When the manifest changes it waits for a new, Ready mirror pod with
-the desired image. It does not install the separate DaemonSet template or manage
-static pods on non-participating servers. The Gateway API experimental bundle
-is applied once, using the same mechanism as the Cilium provisioning role. Its
-version is checked after application; reverting CRDs may not reverse stored
-schema changes safely.
-
-Health gates check the API through the VIP, all inventory servers' Ready and
+The health gates check the API through the VIP, all inventory servers' Ready and
 EtcdIsVoter conditions, the participating kube-vip pods, and Cilium and CoreDNS
 rollout status. They are not proof of etcd quorum, storage or end-to-end traffic
-health. A failure stops the play: investigate before retrying. After the run,
+health. If a gate fails, stop and investigate before retrying. After the run,
 check nodes, storage, Argo CD, Gateway/HTTPRoute conditions and representative
-internal and external traffic. K3s downgrade or etcd restore requires a
-version-specific recovery procedure; don't blindly revert a PR or restart the
-remaining servers.
+internal and external traffic. Downgrades or etcd restores require version-specific
+procedures; do not blindly revert a PR or restart the remaining servers.
 
-The isolated K3s no-op and restore-plan tests can be run with:
+Test the local K3s service decision without touching a cluster:
 
 ```sh
-python3 -m unittest discover -s ansible/tests -p "test_upgrade_k3s.py"
+ansible-playbook -i localhost, tests/upgrade-service-state.yaml
 ```

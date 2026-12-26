@@ -88,7 +88,18 @@
           delay: 2
           changed_when: false
 
+    - name: Read the current kube-vip mirror pod before reconciliation
+      ansible.builtin.command:
+        argv: [k3s, kubectl, '--server=https://{{ k3s_server_api_endpoint }}:{{ k3s_server_api_port }}', -n, kube-system, get, pod, 'kube-vip-{{ inventory_hostname }}', '-o=jsonpath={.metadata.uid}']
+      delegate_to: '{{ groups["server"][0] }}'
+      register: k3s_server_previous_vip
+      changed_when: false
+      when:
+        - not (k3s_server_force_restart | default(true) | bool)
+        - not ansible_check_mode
+
     - name: Create kube-vip static pod manifest
+      register: k3s_server_vip_manifest
       ansible.builtin.template:
         src: kube-vip.pod.yaml.j2
         dest: /var/lib/rancher/k3s/agent/pod-manifests/kube-vip.yaml
@@ -96,11 +107,47 @@
         group: root
         mode: "0644"
 
+    - name: Wait for the updated kube-vip mirror pod to become Ready
+      ansible.builtin.command:
+        argv: [k3s, kubectl, '--server=https://{{ k3s_server_api_endpoint }}:{{ k3s_server_api_port }}', -n, kube-system, get, pod, 'kube-vip-{{ inventory_hostname }}', '-o=jsonpath={.metadata.uid}{" "}{.status.containerStatuses[0].ready}']
+      delegate_to: '{{ groups["server"][0] }}'
+      register: k3s_server_updated_vip
+      retries: 36
+      delay: 5
+      until:
+        - k3s_server_updated_vip.rc == 0
+        - k3s_server_updated_vip.stdout.split() | length == 2
+        - k3s_server_updated_vip.stdout.split()[0] != k3s_server_previous_vip.stdout
+        - k3s_server_updated_vip.stdout.split()[1] == 'true'
+      changed_when: false
+      when:
+        - not (k3s_server_force_restart | default(true) | bool)
+        - not ansible_check_mode
+        - k3s_server_vip_manifest.changed
+
+    - name: Verify cluster health after kube-vip replacement
+      ansible.builtin.import_tasks: '{{ playbook_dir }}/tasks/upgrades/health.yaml'
+      delegate_to: '{{ groups["server"][0] }}'
+      when:
+        - not (k3s_server_force_restart | default(true) | bool)
+        - not ansible_check_mode
+        - k3s_server_vip_manifest.changed
+
 - name: Remove the kube-vip static pod from non-participating servers
   when: not (k3s_server_vip_enabled | bool)
   ansible.builtin.file:
     path: /var/lib/rancher/k3s/agent/pod-manifests/kube-vip.yaml
     state: absent
+
+- name: Read the running K3s version for upgrade reconciliation
+  ansible.builtin.command:
+    argv: [k3s, kubectl, '--request-timeout=10s', get, node, '{{ inventory_hostname }}', '-o=jsonpath={.status.nodeInfo.kubeletVersion}']
+  delegate_to: '{{ groups["server"][0] }}'
+  register: k3s_server_running_version
+  changed_when: false
+  when:
+    - not (k3s_server_force_restart | default(true) | bool)
+    - not ansible_check_mode
 
 - name: Init first server node
   when: inventory_hostname == groups['server'][0]
@@ -124,11 +171,15 @@
       ansible.builtin.systemd:
         daemon_reload: true
 
-    - name: Enable and start K3s service
+    - name: Determine the desired K3s service action
+      ansible.builtin.import_tasks: service_state.yaml
+      when: not ansible_check_mode
+
+    - name: Reconcile K3s service
       when: not ansible_check_mode
       ansible.builtin.service:
         name: k3s
-        state: restarted
+        state: "{{ k3s_server_service_state }}"
         enabled: true
 
     - name: Pause to allow first server startup
@@ -189,23 +240,15 @@
       ansible.builtin.systemd:
         daemon_reload: true
 
-    # Always restart a joined server so a re-run of site.yml — whether it only
-    # bumped k3s_version or changed config — brings it onto the new runtime, the
-    # same way the first server above always restarts. On a multi-server cluster
-    # set k3s_server_serial to 1 so the servers restart one at a time (see README).
-    - name: Restart K3s service
-      when:
-        - ansible_facts.services['k3s.service'] is defined
-        - ansible_facts.services['k3s.service'].state == 'running'
-      ansible.builtin.service:
-        name: k3s
-        state: restarted
+    - name: Determine the desired K3s service action
+      ansible.builtin.import_tasks: service_state.yaml
+      when: not ansible_check_mode
 
-    - name: Enable and start K3s service
-      when: ansible_facts.services['k3s.service'] is not defined or ansible_facts.services['k3s.service'].state != 'running'
+    - name: Reconcile K3s service
+      when: not ansible_check_mode
       ansible.builtin.service:
         name: k3s
-        state: started
+        state: "{{ k3s_server_service_state }}"
         enabled: true
 
     - name: Verify that the servers started so far joined
