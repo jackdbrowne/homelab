@@ -32,4 +32,5 @@ entries:
       slug: vikunja
     attrs:
       name: Vikunja
+      icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/vikunja.png
       provider: !KeyOf vikunja-provider

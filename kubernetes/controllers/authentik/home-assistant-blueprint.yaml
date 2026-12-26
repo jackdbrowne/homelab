@@ -32,6 +32,7 @@ entries:
       slug: home-assistant
     attrs:
       name: Home Assistant
+      icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/home-assistant.png
       provider: !KeyOf home-assistant-provider
       meta_launch_url: https://hass.brwn.network
   - model: authentik_policies.policybinding
