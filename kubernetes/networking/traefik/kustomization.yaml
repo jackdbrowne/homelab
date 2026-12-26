@@ -10,11 +10,12 @@ labels:
 resources:
   - namespace.yaml
   - gateway-internal.yaml
+  - gateway-public.yaml
 
 helmCharts:
   - name: traefik
     repo: https://traefik.github.io/charts
-    version: v40.2.0
+    version: 43.3.1
     releaseName: traefik
     namespace: traefik
     valuesFile: values.yaml

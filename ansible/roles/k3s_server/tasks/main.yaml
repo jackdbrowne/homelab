@@ -50,13 +50,57 @@
       ansible.builtin.set_fact:
         k3s_server_config: "{{ k3s_server_config | combine(k3s_server_config_yaml | from_yaml) }}"
 
-- name: Create kube-vip static pod manifest 
-  ansible.builtin.template:
-    src: kube-vip.pod.yaml.j2
-    dest: /var/lib/rancher/k3s/agent/pod-manifests/kube-vip.yaml
-    owner: root
-    group: root
-    mode: "0644"
+- name: Configure the API VIP on participating servers
+  when: k3s_server_vip_enabled | bool
+  block:
+    - name: Persist the API VIP VLAN in Netplan
+      ansible.builtin.template:
+        src: k3s-vip-vlan.yaml.j2
+        dest: /etc/netplan/60-k3s-vlan30.yaml
+        owner: root
+        group: root
+        mode: "0600"
+      register: k3s_server_vip_netplan
+
+    - name: Check the current IPv4 address on the API VIP interface
+      ansible.builtin.command: "ip -4 -o address show dev {{ k3s_server_vip_interface }}"
+      check_mode: false
+      changed_when: false
+      failed_when: k3s_server_vip_address.rc not in [0, 1]
+      register: k3s_server_vip_address
+
+    - name: Apply the API VIP VLAN configuration
+      when:
+        - not ansible_check_mode
+        - k3s_server_vip_netplan.changed or k3s_server_vip_vlan.address not in k3s_server_vip_address.stdout.split()
+      block:
+        - name: Apply Netplan
+          ansible.builtin.command: netplan apply
+          changed_when: true
+
+        - name: Wait for the configured VLAN address
+          ansible.builtin.command: "ip -4 -o address show dev {{ k3s_server_vip_interface }}"
+          register: k3s_server_vip_address
+          until:
+            - k3s_server_vip_address.rc == 0
+            - k3s_server_vip_vlan.address in k3s_server_vip_address.stdout.split()
+          retries: 10
+          delay: 2
+          changed_when: false
+
+    - name: Create kube-vip static pod manifest
+      ansible.builtin.template:
+        src: kube-vip.pod.yaml.j2
+        dest: /var/lib/rancher/k3s/agent/pod-manifests/kube-vip.yaml
+        owner: root
+        group: root
+        mode: "0644"
+
+- name: Remove the kube-vip static pod from non-participating servers
+  when: not (k3s_server_vip_enabled | bool)
+  ansible.builtin.file:
+    path: /var/lib/rancher/k3s/agent/pod-manifests/kube-vip.yaml
+    state: absent
 
 - name: Init first server node
   when: inventory_hostname == groups['server'][0]

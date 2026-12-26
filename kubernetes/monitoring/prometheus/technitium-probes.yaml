@@ -1,0 +1,89 @@
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: technitium-internal
+spec:
+  jobName: technitium-internal
+  interval: 60s
+  scrapeTimeout: 10s
+  module: technitium_internal
+  prober:
+    url: blackbox-prometheus-blackbox-exporter.prometheus.svc.cluster.local:9115
+  targets:
+    staticConfig:
+      static: ["192.168.10.11:53", "192.168.10.12:53"]
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: technitium-public
+spec:
+  jobName: technitium-public
+  interval: 60s
+  scrapeTimeout: 10s
+  module: technitium_public
+  prober:
+    url: blackbox-prometheus-blackbox-exporter.prometheus.svc.cluster.local:9115
+  targets:
+    staticConfig:
+      static: ["192.168.10.11:53", "192.168.10.12:53"]
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: technitium-reverse
+spec:
+  jobName: technitium-reverse
+  interval: 60s
+  scrapeTimeout: 10s
+  module: technitium_reverse
+  prober:
+    url: blackbox-prometheus-blackbox-exporter.prometheus.svc.cluster.local:9115
+  targets:
+    staticConfig:
+      static: ["192.168.10.11:53", "192.168.10.12:53"]
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: technitium-blocking
+spec:
+  jobName: technitium-blocking
+  interval: 60s
+  scrapeTimeout: 10s
+  module: technitium_blocking
+  prober:
+    url: blackbox-prometheus-blackbox-exporter.prometheus.svc.cluster.local:9115
+  targets:
+    staticConfig:
+      static: ["192.168.10.11:53", "192.168.10.12:53"]
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: technitium-tls-primary
+spec:
+  jobName: technitium-tls-primary
+  interval: 60s
+  scrapeTimeout: 10s
+  module: technitium_tls_primary
+  prober:
+    url: blackbox-prometheus-blackbox-exporter.prometheus.svc.cluster.local:9115
+  targets:
+    staticConfig:
+      static: ["192.168.10.11:53443"]
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: technitium-tls-secondary
+spec:
+  jobName: technitium-tls-secondary
+  interval: 60s
+  scrapeTimeout: 10s
+  module: technitium_tls_secondary
+  prober:
+    url: blackbox-prometheus-blackbox-exporter.prometheus.svc.cluster.local:9115
+  targets:
+    staticConfig:
+      static: ["192.168.10.12:53443"]

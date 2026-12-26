@@ -18,6 +18,7 @@ resources:
   - prometheus-app.yaml
   # Wave 4: Infrastructure and database operator
   - external-dns-app.yaml
+  - cloudflared-app.yaml
   - cloudnative-pg-app.yaml
   - reloader-app.yaml
   # Wave 5: Identity and remaining monitoring
@@ -30,5 +31,10 @@ resources:
   - actual-budget-app.yaml
   - mealie-app.yaml
   - vikunja-app.yaml
+  - opentodo-app.yaml
+  - obsidian-livesync-app.yaml
   - it-tools-app.yaml
+  - scanservjs-app.yaml
   - unifi-app.yaml
+  - homepage-app.yaml
+  - home-assistant-app.yaml

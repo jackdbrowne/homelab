@@ -44,4 +44,5 @@ entries:
       slug: mealie
     attrs:
       name: Mealie
+      icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/mealie.png
       provider: !KeyOf mealie-provider

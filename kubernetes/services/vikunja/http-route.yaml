@@ -6,9 +6,17 @@ spec:
   parentRefs:
     - name: traefik-gateway-internal
       namespace: traefik
+    - name: traefik-gateway-public
+      namespace: traefik
   hostnames:
     - vikunja.brwn.network
   rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api/v1/metrics
+      # A matching rule with no backend does not forward requests. Prometheus
+      # continues to scrape the Vikunja Service directly inside the cluster.
     - matches:
         - path:
             type: PathPrefix

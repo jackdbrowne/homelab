@@ -1,0 +1,38 @@
+env:
+  OPENTODO_BASE_URL: https://opentodo.brwn.network
+  OPENTODO_ALLOW_SIGNUP: "false"
+  OPENTODO_MCP: "true"
+  OPENTODO_OIDC_ISSUER: https://auth.brwn.network/application/o/opentodo/
+  OPENTODO_OIDC_CLIENT_ID: opentodo
+  OPENTODO_OIDC_DISPLAY_NAME: Authentik
+  OPENTODO_OIDC_SSO_ONLY: "true"
+
+extraEnv:
+  - name: OPENTODO_OIDC_CLIENT_SECRET
+    valueFrom:
+      secretKeyRef:
+        name: opentodo-oidc
+        key: client-secret
+
+setupToken:
+  generate: false
+  existingSecret: opentodo-setup-token
+
+persistence:
+  storageClass: longhorn
+  size: 2Gi
+
+httpRoute:
+  enabled: true
+  parentRefs:
+    - name: traefik-gateway-internal
+      namespace: traefik
+  hostnames:
+    - opentodo.brwn.network
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 512Mi

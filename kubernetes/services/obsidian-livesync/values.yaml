@@ -1,0 +1,41 @@
+clusterSize: 1
+createAdminSecret: false
+extraSecretName: obsidian-livesync-credentials
+
+# The chart's default policy permits all pods to access its metrics port.
+networkPolicy:
+  enabled: false
+persistentVolume:
+  enabled: true
+  storageClass: longhorn
+  size: 10Gi
+prometheusPort:
+  enabled: true
+
+couchdbConfig:
+  cluster:
+    "n": 1
+  couchdb:
+    uuid: 18b64df110887c3635a4cb36a79876df
+    single_node: true
+    max_document_size: 50000000
+  chttpd:
+    bind_address: any
+    require_valid_user: true
+    enable_cors: true
+    max_http_request_size: 4294967296
+  httpd:
+    WWW-Authenticate: 'Basic realm="couchdb"'
+    enable_cors: true
+  cors:
+    credentials: true
+    origins: 'app://obsidian.md,capacitor://localhost,http://localhost'
+    headers: 'accept,authorization,content-type,origin,referer'
+    methods: 'GET,PUT,POST,HEAD,DELETE,OPTIONS'
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 1Gi

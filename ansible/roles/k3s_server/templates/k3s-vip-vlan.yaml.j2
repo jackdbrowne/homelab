@@ -1,0 +1,9 @@
+network:
+  version: 2
+  vlans:
+    {{ k3s_server_vip_interface }}:
+      id: {{ k3s_server_vip_vlan.id }}
+      link: {{ k3s_server_vip_vlan.parent }}
+      addresses:
+        - {{ k3s_server_vip_vlan.address }}
+      optional: true

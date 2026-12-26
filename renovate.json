@@ -72,6 +72,30 @@
   ],
   "packageRules": [
     {
+      "description": "Separate Longhorn patch and minor updates",
+      "matchManagers": ["kustomize"],
+      "matchDatasources": ["helm"],
+      "matchPackageNames": ["longhorn"],
+      "separateMultipleMinor": true,
+      "separateMinorPatch": true
+    },
+    {
+      "description": "Separate Cilium patch and minor updates",
+      "matchManagers": ["kustomize"],
+      "matchDatasources": ["helm"],
+      "matchPackageNames": ["cilium"],
+      "separateMultipleMinor": true,
+      "separateMinorPatch": true
+    },
+    {
+      "description": "Separate K3s patch and minor updates",
+      "matchManagers": ["custom.regex"],
+      "matchDatasources": ["github-releases"],
+      "matchPackageNames": ["k3s-io/k3s"],
+      "separateMultipleMinor": true,
+      "separateMinorPatch": true
+    },
+    {
       "matchDatasources": [
         "docker"
       ],
