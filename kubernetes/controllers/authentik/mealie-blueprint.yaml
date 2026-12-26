@@ -8,13 +8,11 @@ entries:
       name: Mealie verified email
     attrs:
       scope_name: email
-      description: Return email verification only when the current address has been verified.
+      description: Trust Authentik account email addresses for Mealie sign-in.
       expression: |
-        email = request.user.email
-        verified_address = request.user.attributes.get("email_verified_address")
         return {
-            "email": email,
-            "email_verified": bool(email and verified_address == email),
+            "email": request.user.email,
+            "email_verified": True,
         }
   - model: authentik_providers_oauth2.oauth2provider
     id: mealie-provider
