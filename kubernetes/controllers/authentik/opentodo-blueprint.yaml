@@ -2,20 +2,11 @@ version: 1
 metadata:
   name: OpenTodo SSO
 entries:
-  - model: authentik_providers_oauth2.scopemapping
-    id: opentodo-email-scope
-    identifiers:
-      name: OpenTodo verified email
+  - model: authentik_blueprints.metaapplyblueprint
     attrs:
-      scope_name: email
-      description: Email address verified by the Authentik administrator
-      expression: |
-        email = request.user.email
-        verified_address = request.user.attributes.get("email_verified_address")
-        return {
-            "email": email,
-            "email_verified": bool(email and verified_address == email),
-        }
+      identifiers:
+        name: Shared verified email scope
+      required: true
   - model: authentik_providers_oauth2.oauth2provider
     id: opentodo-provider
     identifiers:
@@ -37,7 +28,7 @@ entries:
       property_mappings:
         - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-openid]]
         - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-profile]]
-        - !KeyOf opentodo-email-scope
+        - !Find [authentik_providers_oauth2.scopemapping, [name, Verified email address]]
   - model: authentik_core.application
     identifiers:
       slug: opentodo
