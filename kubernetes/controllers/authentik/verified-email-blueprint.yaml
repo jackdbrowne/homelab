@@ -1,0 +1,17 @@
+version: 1
+metadata:
+  name: Shared verified email scope
+entries:
+  - model: authentik_providers_oauth2.scopemapping
+    identifiers:
+      name: Verified email address
+    attrs:
+      scope_name: email
+      description: Email address verified by the Authentik administrator
+      expression: |
+        email = request.user.email
+        verified_address = request.user.attributes.get("email_verified_address")
+        return {
+            "email": email,
+            "email_verified": bool(email and verified_address == email),
+        }

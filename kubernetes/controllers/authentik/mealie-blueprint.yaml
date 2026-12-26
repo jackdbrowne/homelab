@@ -2,18 +2,11 @@ version: 1
 metadata:
   name: Mealie SSO
 entries:
-  - model: authentik_providers_oauth2.scopemapping
-    id: mealie-verified-email
-    identifiers:
-      name: Mealie verified email
+  - model: authentik_blueprints.metaapplyblueprint
     attrs:
-      scope_name: email
-      description: Trust Authentik account email addresses for Mealie sign-in.
-      expression: |
-        return {
-            "email": request.user.email,
-            "email_verified": True,
-        }
+      identifiers:
+        name: Shared verified email scope
+      required: true
   - model: authentik_providers_oauth2.oauth2provider
     id: mealie-provider
     identifiers:
@@ -38,7 +31,7 @@ entries:
       property_mappings:
         - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-openid]]
         - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-profile]]
-        - !KeyOf mealie-verified-email
+        - !Find [authentik_providers_oauth2.scopemapping, [name, Verified email address]]
   - model: authentik_core.application
     identifiers:
       slug: mealie
