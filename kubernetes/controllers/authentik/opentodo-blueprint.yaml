@@ -43,4 +43,5 @@ entries:
       slug: opentodo
     attrs:
       name: OpenTodo
+      icon: https://open-todo.app/assets/apple-touch-icon.png
       provider: !KeyOf opentodo-provider

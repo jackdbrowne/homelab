@@ -29,4 +29,5 @@ entries:
       slug: paperless
     attrs:
       name: Paperless-ngx
+      icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/paperless-ngx.png
       provider: !KeyOf paperless-provider
