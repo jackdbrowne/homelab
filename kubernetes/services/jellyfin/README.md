@@ -16,8 +16,15 @@ Play a compatible video at a lower bitrate to trigger transcoding. Check the FFm
 
 The Authentik blueprint creates the Jellyfin application, the `Jellyfin Users`
 group, and a confidential OIDC provider. After Authentik syncs, add the people who
-should have access to that group. Keep the local administrator you created in the
-Jellyfin setup wizard for administration and recovery.
+should have access to that group.
+
+Before enabling SSO, create or rename a local Jellyfin administrator with a
+username reserved for recovery (for example, `jellyfin-recovery`). Use a name
+that differs from every Authentik username, including case-insensitive matches.
+The SSO plugin can reuse a Jellyfin user with a matching name and apply the
+OIDC user's permissions to it. Keep the recovery account unlinked from
+Authentik and verify in a private window that its password opens the Jellyfin
+admin dashboard.
 
 1. In Jellyfin's plugin repositories, add the
    [SSO Authentication plugin catalog](https://raw.githubusercontent.com/danbro96/jellyfin-plugin-sso/manifest-release/manifest.json).
@@ -25,8 +32,10 @@ Jellyfin setup wizard for administration and recovery.
 2. In the plugin settings, add and enable an OpenID provider named `authentik`.
    Set the OpenID endpoint to `https://auth.brwn.network/application/o/jellyfin/`
    and the client ID to `jellyfin`. Copy the client secret from **Jellyfin OIDC**
-   in the Authentik admin UI into the plugin's client secret field. Keep HTTPS,
-   issuer and endpoint validation enabled.
+   in the Authentik admin UI into the plugin's client secret field. Set
+   **Scheme Override** to `https` because Traefik terminates TLS before
+   forwarding requests to Jellyfin. Leave **Port Override** blank and keep
+   HTTPS, issuer and endpoint validation enabled.
 3. Request the additional scope `groups`. Set the role claim to `groups`,
    enable authorization, and set the allowed roles to `Jellyfin Users`. Leave
    admin roles empty. Enable access to all libraries if everyone in this group
@@ -39,9 +48,13 @@ Jellyfin setup wizard for administration and recovery.
    </form>
    ```
 
-5. Test in a private browser window with a group member and an account outside
-   the group. Confirm that the local admin can still sign in. To test a TV,
-   enable Quick Connect in Jellyfin, get a code from the TV app, then open
+5. In a private browser window, select **Sign in with Authentik**. Confirm
+   that the Authentik authorization request uses
+   `https://jellyfin.brwn.network/sso/OID/redirect/authentik` as its decoded
+   `redirect_uri`. Test with a group member and an account outside the group.
+   Then sign in with the recovery account in a separate private session and
+   verify it can still open the admin dashboard. To test a TV, enable Quick
+   Connect in Jellyfin, get a code from the TV app, then open
    [the TV sign-in flow](https://jellyfin.brwn.network/sso/OID/start/authentik?quickConnect=true)
    on your phone and enter the code after signing in to Authentik.
 
