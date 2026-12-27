@@ -12,8 +12,8 @@ spec:
       labels:
         app.kubernetes.io/name: technitium-exporter
     spec:
-      # The cluster hostname is not yet resolvable by the current Pi-hole.
-      # Keep certificate validation while avoiding that DNS bootstrap dependency.
+      # Resolve the primary directly to avoid a DNS bootstrap dependency while
+      # preserving certificate validation for its hostname.
       hostAliases:
         - ip: 192.168.10.11
           hostnames:

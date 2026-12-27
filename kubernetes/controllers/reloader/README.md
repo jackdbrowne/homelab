@@ -2,8 +2,8 @@
 
 Reloader automatically reloads eligible workloads when their referenced Secrets
 or ConfigMaps change. The Authentik worker watches `sso-client-credentials`;
-Actual Budget, Grafana and External DNS also consume their respective OIDC or
-Pi-hole Secrets. Reloads restart single-replica workloads and can briefly
+Actual Budget and Grafana consume OIDC Secrets; External DNS uses Technitium
+and Cloudflare credentials. Reloads restart single-replica workloads and can briefly
 interrupt service.
 
 The `kube-system` and `prometheus` namespaces are excluded: Cilium manages its

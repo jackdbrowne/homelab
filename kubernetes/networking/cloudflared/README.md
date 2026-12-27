@@ -30,7 +30,7 @@ Configure a wildcard published application route in Cloudflare to use:
 Matching SNI to the request hostname verifies the wildcard certificate for each
 application without using the Kubernetes Service name as the certificate name.
 The Cloudflare ExternalDNS instance manages proxied DNS records for HTTPRoutes
-attached to the public Gateway. The Pi-hole ExternalDNS instance manages
+attached to the public Gateway. The Technitium ExternalDNS instance manages
 internal DNS separately. The Cloudflare instance requires the
 `cloudflare-external-dns` Secret in the `external-dns` namespace with an
 `api-token` key. Both instances use an upsert-only policy, so removing a route
