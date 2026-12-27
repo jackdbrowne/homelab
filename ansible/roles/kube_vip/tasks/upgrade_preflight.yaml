@@ -1,0 +1,5 @@
+---
+- name: Check the API VIP using the server role's preflight
+  ansible.builtin.include_role:
+    name: k3s_server
+    tasks_from: vip_preflight

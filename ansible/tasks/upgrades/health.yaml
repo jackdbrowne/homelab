@@ -6,7 +6,7 @@
     argv:
       - k3s
       - kubectl
-      - --server=https://{{ k3s_server_api_endpoint }}:{{ k3s_server_api_port }}
+      - --server=https://{{ upgrade_api_endpoint }}:{{ upgrade_api_port }}
       - --request-timeout=10s
       - get
       - --raw=/readyz
@@ -18,26 +18,26 @@
 
 - name: Wait for all inventory servers to be Ready
   ansible.builtin.command:
-    argv: [k3s, kubectl, '--server=https://{{ k3s_server_api_endpoint }}:{{ k3s_server_api_port }}', wait, '--for=condition=Ready', 'node/{{ item }}', '--timeout=120s']
+    argv: [k3s, kubectl, '--server=https://{{ upgrade_api_endpoint }}:{{ upgrade_api_port }}', wait, '--for=condition=Ready', 'node/{{ item }}', '--timeout=120s']
   loop: '{{ groups["server"] }}'
   changed_when: false
 
 - name: Wait for all inventory servers to be etcd voters
   ansible.builtin.command:
-    argv: [k3s, kubectl, '--server=https://{{ k3s_server_api_endpoint }}:{{ k3s_server_api_port }}', wait, '--for=condition=EtcdIsVoter', 'node/{{ item }}', '--timeout=120s']
+    argv: [k3s, kubectl, '--server=https://{{ upgrade_api_endpoint }}:{{ upgrade_api_port }}', wait, '--for=condition=EtcdIsVoter', 'node/{{ item }}', '--timeout=120s']
   loop: '{{ groups["server"] }}'
   changed_when: false
 
 - name: Wait for kube-vip static pods to be Ready
   ansible.builtin.command:
-    argv: [k3s, kubectl, '--server=https://{{ k3s_server_api_endpoint }}:{{ k3s_server_api_port }}', -n, kube-system, wait, '--for=condition=Ready', 'pod/kube-vip-{{ item }}', '--timeout=120s']
+    argv: [k3s, kubectl, '--server=https://{{ upgrade_api_endpoint }}:{{ upgrade_api_port }}', -n, kube-system, wait, '--for=condition=Ready', 'pod/kube-vip-{{ item }}', '--timeout=120s']
   loop: '{{ groups["server"] }}'
-  when: hostvars[item].k3s_server_vip_enabled | default(false) | bool
+  when: hostvars[item].k3s_server_vip_enabled | default(upgrade_server_defaults.k3s_server_vip_enabled) | bool
   changed_when: false
 
 - name: Wait for Cilium and CoreDNS workloads
   ansible.builtin.command:
-    argv: [k3s, kubectl, '--server=https://{{ k3s_server_api_endpoint }}:{{ k3s_server_api_port }}', -n, kube-system, rollout, status, '{{ item }}', '--timeout=180s']
+    argv: [k3s, kubectl, '--server=https://{{ upgrade_api_endpoint }}:{{ upgrade_api_port }}', -n, kube-system, rollout, status, '{{ item }}', '--timeout=180s']
   loop:
     - daemonset/cilium
     - deployment/coredns

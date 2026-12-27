@@ -1,0 +1,9 @@
+---
+# Ordered role registry. Each role must provide upgrade_preflight.yaml and
+# upgrade.yaml. Server roles run serially; cluster roles run once afterwards.
+upgrade_role_registry:
+  - {name: helm, scope: server}
+  - {name: kube_vip, scope: server}
+  - {name: k3s_server, scope: server}
+  - {name: gateway_api, scope: cluster}
+upgrade_roles: []

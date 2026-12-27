@@ -50,6 +50,7 @@
             src: "{{ helm_tempdir.path }}/linux-amd64/helm"
             dest: "{{ helm_install_dir }}/helm"
             remote_src: True
+            mode: "0755"
           when: helm_download_x64 is changed
 
     - name: Install helm arm64

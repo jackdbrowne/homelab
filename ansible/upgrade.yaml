@@ -1,75 +1,136 @@
 ---
-# Reconcile existing roles; provision hosts with provisioning.yaml instead.
-- name: Verify upgrade prerequisites
+- name: Validate selection and preflight the upgrade
   hosts: server
   become: true
-  gather_facts: true
+  gather_facts: false
   any_errors_fatal: true
   vars_files:
-    - roles/k3s_server/defaults/main.yaml
+    - vars/upgrade.yaml
   tasks:
-    - name: Require the complete inventory and a recovery plan
+    - name: Require a list of known, unique role names
+      ansible.builtin.assert:
+        that:
+          - upgrade_role_registry | map(attribute='name') | list | unique | length == upgrade_role_registry | length
+          - upgrade_role_registry | rejectattr('scope', 'in', ['server', 'cluster']) | list | length == 0
+          - upgrade_roles is sequence
+          - upgrade_roles is not string
+          - upgrade_roles is not mapping
+          - upgrade_roles | unique | length == upgrade_roles | length
+          - upgrade_roles | difference(upgrade_role_registry | map(attribute='name') | list) | length == 0
+        fail_msg: Supply unique known role names and use a registry with unique names and valid server/cluster scopes.
+    - name: Report an empty selection
+      ansible.builtin.debug:
+        msg: No upgrade roles selected; no upgrade work will be performed.
+      when: upgrade_roles | length == 0
+      run_once: true
+    - name: Require full inventory, normal mode and a recovery plan
       ansible.builtin.assert:
         that:
           - not ansible_check_mode
           - ansible_play_hosts_all | length == groups['server'] | length
           - groups['server'] | length >= 3
           - upgrade_restore_plan_confirmed | default(false) | bool
-        fail_msg: Run against all servers without --limit or --check, after verifying independent backups and the recovery plan; set upgrade_restore_plan_confirmed=true.
-    - name: Verify cluster health before reconciliation
+        fail_msg: Run against all servers without --limit or --check after verifying backups and the recovery plan; set upgrade_restore_plan_confirmed=true.
+      when: upgrade_roles | length > 0
+    - name: Gather facts for selected upgrades
+      ansible.builtin.setup:
+      when: upgrade_roles | length > 0
+    - name: Load role defaults without overriding inventory
+      ansible.builtin.include_vars:
+        file: '{{ item.file }}'
+        name: '{{ item.name }}'
+      loop:
+        - {file: roles/k3s_server/defaults/main.yaml, name: upgrade_server_defaults}
+        - {file: roles/k3s_prereq/defaults/main.yaml, name: upgrade_prereq_defaults}
+        - {file: roles/cilium/defaults/main.yaml, name: upgrade_cilium_defaults}
+      when: upgrade_roles | length > 0
+    - name: Resolve effective upgrade settings without changing role variables
+      ansible.builtin.set_fact:
+        upgrade_api_endpoint: '{{ k3s_server_api_endpoint | default(upgrade_server_defaults.k3s_server_api_endpoint) }}'
+        upgrade_api_port: '{{ k3s_server_api_port | default(upgrade_server_defaults.k3s_server_api_port) }}'
+        upgrade_k3s_version: '{{ k3s_version | default(upgrade_prereq_defaults.k3s_version) }}'
+        upgrade_gateway_api_version: '{{ gateway_api_version | default(upgrade_cilium_defaults.gateway_api_version) }}'
+      when: upgrade_roles | length > 0
+    - name: Verify cluster health before upgrade
       ansible.builtin.import_tasks: tasks/upgrades/health.yaml
       delegate_to: '{{ groups["server"][0] }}'
       run_once: true
+      when: upgrade_roles | length > 0
+    - name: Preflight each selected server role on every server
+      ansible.builtin.include_role:
+        name: '{{ upgrade_entry.name }}'
+        tasks_from: upgrade_preflight
+      loop: '{{ upgrade_role_registry }}'
+      loop_control:
+        loop_var: upgrade_entry
+        label: '{{ upgrade_entry.name }}'
+      when:
+        - upgrade_entry.scope == 'server'
+        - upgrade_entry.name in upgrade_roles
+    - name: Preflight each selected cluster role
+      ansible.builtin.include_role:
+        name: '{{ upgrade_entry.name }}'
+        tasks_from: upgrade_preflight
+      loop: '{{ upgrade_role_registry }}'
+      loop_control:
+        loop_var: upgrade_entry
+        label: '{{ upgrade_entry.name }}'
+      when:
+        - upgrade_entry.scope == 'cluster'
+        - upgrade_entry.name in upgrade_roles
+      run_once: true
 
-- name: Reconcile servers one at a time
+- name: Run selected server upgrades one server at a time
   hosts: server
   become: true
-  gather_facts: true
+  gather_facts: false
   serial: 1
   any_errors_fatal: true
   vars_files:
-    - roles/k3s_server/defaults/main.yaml
-    - roles/k3s_prereq/defaults/main.yaml
+    - vars/upgrade.yaml
   vars:
     k3s_server_force_restart: false
-    upgrade_server_roles:
-      - k3s_prereq
-      - helm
-      - k3s_server
   tasks:
-    - name: Verify cluster health before reconciling this server
+    - name: Skip when no server roles were selected
+      ansible.builtin.meta: end_play
+      when: upgrade_roles | intersect(upgrade_role_registry | selectattr('scope', 'equalto', 'server') | map(attribute='name') | list) | length == 0
+    - name: Gather server facts
+      ansible.builtin.setup:
+    - name: Verify health before changing this server
       ansible.builtin.import_tasks: tasks/upgrades/health.yaml
       delegate_to: '{{ groups["server"][0] }}'
-    - name: Reconcile server roles
-      ansible.builtin.include_role:
-        name: '{{ item }}'
-      loop: '{{ upgrade_server_roles }}'
-    - name: Verify cluster health before moving to the next server
-      ansible.builtin.import_tasks: tasks/upgrades/health.yaml
-      delegate_to: '{{ groups["server"][0] }}'
+    - name: Run selected server role upgrades with health checks
+      ansible.builtin.include_tasks: tasks/upgrades/role.yaml
+      loop: '{{ upgrade_role_registry }}'
+      loop_control:
+        loop_var: upgrade_entry
+        label: '{{ upgrade_entry.name }}'
+      when:
+        - upgrade_entry.scope == 'server'
+        - upgrade_entry.name in upgrade_roles
 
-- name: Reconcile cluster-level roles
+- name: Run selected cluster upgrades
   hosts: server
   become: true
-  gather_facts: true
+  gather_facts: false
   any_errors_fatal: true
   vars_files:
-    - roles/k3s_server/defaults/main.yaml
-  vars:
-    upgrade_cluster_roles:
-      - cilium
-      - coredns
-      - sealed_secrets
-      - argocd
-  pre_tasks:
-    - name: Reconcile monitoring CRDs required by the chart roles
-      ansible.builtin.import_tasks: tasks/monitoring_crds.yaml
+    - vars/upgrade.yaml
   tasks:
-    - name: Reconcile cluster roles
-      ansible.builtin.include_role:
-        name: '{{ item }}'
-      loop: '{{ upgrade_cluster_roles }}'
-    - name: Verify cluster health after reconciliation
+    - name: Skip when no cluster roles were selected
+      ansible.builtin.meta: end_play
+      when: upgrade_roles | intersect(upgrade_role_registry | selectattr('scope', 'equalto', 'cluster') | map(attribute='name') | list) | length == 0
+    - name: Verify health before cluster upgrades
       ansible.builtin.import_tasks: tasks/upgrades/health.yaml
       delegate_to: '{{ groups["server"][0] }}'
+      run_once: true
+    - name: Run selected cluster role upgrades with health checks
+      ansible.builtin.include_tasks: tasks/upgrades/role.yaml
+      loop: '{{ upgrade_role_registry }}'
+      loop_control:
+        loop_var: upgrade_entry
+        label: '{{ upgrade_entry.name }}'
+      when:
+        - upgrade_entry.scope == 'cluster'
+        - upgrade_entry.name in upgrade_roles
       run_once: true

@@ -1,0 +1,16 @@
+---
+- name: Reconcile K3s prerequisites
+  ansible.builtin.include_role:
+    name: k3s_prereq
+    public: true
+- name: Reconcile the K3s server and its API VIP
+  ansible.builtin.import_tasks: main.yaml
+- name: Verify the server reports the desired K3s version
+  ansible.builtin.command:
+    argv: [k3s, kubectl, '--server=https://{{ upgrade_api_endpoint }}:{{ upgrade_api_port }}', get, node, '{{ inventory_hostname }}', '-o=jsonpath={.status.nodeInfo.kubeletVersion}']
+  delegate_to: '{{ groups["server"][0] }}'
+  register: k3s_upgrade_observed_version
+  retries: 30
+  delay: 10
+  until: k3s_upgrade_observed_version.rc == 0 and k3s_upgrade_observed_version.stdout == upgrade_k3s_version
+  changed_when: false

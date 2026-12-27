@@ -1,0 +1,14 @@
+---
+- name: Read the installed Gateway API bundle version
+  ansible.builtin.command:
+    argv: [k3s, kubectl, '--server=https://{{ upgrade_api_endpoint }}:{{ upgrade_api_port }}', get, crd, gateways.gateway.networking.k8s.io, '-o=jsonpath={.metadata.annotations.gateway\.networking\.k8s\.io/bundle-version}']
+  delegate_to: '{{ groups["server"][0] }}'
+  register: gateway_upgrade_current
+  changed_when: false
+- name: Refuse Gateway API downgrades or unrecognised bundle versions
+  ansible.builtin.assert:
+    that:
+      - gateway_upgrade_current.stdout is match('^v[0-9]+\\.[0-9]+\\.[0-9]+$')
+      - upgrade_gateway_api_version is match('^v[0-9]+\\.[0-9]+\\.[0-9]+$')
+      - upgrade_gateway_api_version[1:] is version(gateway_upgrade_current.stdout[1:], '>=', version_type='semver')
+    fail_msg: Cannot compare Gateway API bundle versions or the requested version is a downgrade; review the CRDs manually.

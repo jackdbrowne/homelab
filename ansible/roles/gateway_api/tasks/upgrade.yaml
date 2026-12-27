@@ -1,0 +1,13 @@
+---
+- name: Reconcile the Gateway API bundle using the Cilium role task
+  ansible.builtin.include_role:
+    name: cilium
+    tasks_from: gateway_api
+- name: Verify the Gateway CRD bundle version
+  ansible.builtin.command:
+    argv: [k3s, kubectl, '--server=https://{{ upgrade_api_endpoint }}:{{ upgrade_api_port }}', get, crd, gateways.gateway.networking.k8s.io, '-o=jsonpath={.metadata.annotations.gateway\.networking\.k8s\.io/bundle-version}']
+  register: gateway_upgrade_bundle
+  retries: 20
+  delay: 5
+  until: gateway_upgrade_bundle.rc == 0 and gateway_upgrade_bundle.stdout == upgrade_gateway_api_version
+  changed_when: false
