@@ -8,6 +8,7 @@ resources:
   - deployment.yaml
   - service.yaml
   - http-route.yaml
+  - exporter.yaml
 
 configMapGenerator:
   - name: jellyfin-encoding-defaults

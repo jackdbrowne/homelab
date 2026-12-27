@@ -11,3 +11,70 @@ kubectl -n jellyfin exec deploy/jellyfin -- /usr/lib/jellyfin-ffmpeg/vainfo --di
 ```
 
 Play a compatible video at a lower bitrate to trigger transcoding. Check the FFmpeg log in the Jellyfin dashboard for a Quick Sync encoder such as `h264_qsv`.
+
+## Sign in with Authentik
+
+The Authentik blueprint creates the Jellyfin application, the `Jellyfin Users`
+group, and a confidential OIDC provider. After Authentik syncs, add the people who
+should have access to that group. Keep the local administrator you created in the
+Jellyfin setup wizard for administration and recovery.
+
+1. In Jellyfin's plugin repositories, add the
+   [SSO Authentication plugin catalog](https://raw.githubusercontent.com/danbro96/jellyfin-plugin-sso/manifest-release/manifest.json).
+   Install **SSO Authentication 5.1.0.0** from the catalog and restart Jellyfin.
+2. In the plugin settings, add and enable an OpenID provider named `authentik`.
+   Set the OpenID endpoint to `https://auth.brwn.network/application/o/jellyfin/`
+   and the client ID to `jellyfin`. Copy the client secret from **Jellyfin OIDC**
+   in the Authentik admin UI into the plugin's client secret field. Keep HTTPS,
+   issuer and endpoint validation enabled.
+3. Request the additional scope `groups`. Set the role claim to `groups`,
+   enable authorization, and set the allowed roles to `Jellyfin Users`. Leave
+   admin roles empty. Enable access to all libraries if everyone in this group
+   should see the same media, or select specific libraries after creating them.
+4. In Dashboard → General → Branding, add this form to **Login disclaimer**.
+
+   ```html
+   <form action="/sso/OID/start/authentik" method="get">
+     <button type="submit" class="raised block emby-button button-submit">Sign in with Authentik</button>
+   </form>
+   ```
+
+5. Test in a private browser window with a group member and an account outside
+   the group. Confirm that the local admin can still sign in. To test a TV,
+   enable Quick Connect in Jellyfin, get a code from the TV app, then open
+   [the TV sign-in flow](https://jellyfin.brwn.network/sso/OID/start/authentik?quickConnect=true)
+   on your phone and enter the code after signing in to Authentik.
+
+## Prometheus exporter
+
+After completing the setup wizard, create a dedicated API key in Jellyfin
+under Dashboard → API Keys. The exporter starts when Sealed Secrets creates
+`jellyfin-exporter-credentials` in the `jellyfin` namespace. Jellyfin can serve
+traffic while the exporter is waiting for the key.
+
+From the repository root, use Bash or Zsh to seal the key without recording it
+in shell history or saving it to a plaintext file.
+
+```sh
+set -o pipefail
+printf 'Jellyfin exporter API key: ' >&2
+read -rs jellyfin_exporter_token
+printf '\n' >&2
+printf '%s' "$jellyfin_exporter_token" |
+  kubectl -n jellyfin create secret generic jellyfin-exporter-credentials \
+    --from-file=token=/dev/stdin --dry-run=client -o yaml |
+  kubeseal --controller-name sealed-secrets --controller-namespace sealed-secrets \
+    --format yaml > kubernetes/services/jellyfin/exporter-credentials-secret.yaml
+unset jellyfin_exporter_token
+```
+
+Add the sealed file to this component's `kustomization.yaml` and commit it. If
+the initial Argo CD sync is already waiting for the exporter, apply that same
+sealed manifest to finish bootstrapping. For rotation, seal a new key, verify
+the scrape with it, then revoke the old key in Jellyfin.
+
+The ServiceMonitor scrapes the cluster-internal service every 60 seconds. In
+Prometheus, check that the target is up and that `jellyfin_up` is 1. During a
+forced transcode, `jellyfin_transcoding_sessions` should become positive.
+Prometheus keeps server status and aggregate transcode metrics. It discards the
+exporter's per-session series at scrape time.

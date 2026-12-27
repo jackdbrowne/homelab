@@ -1,0 +1,94 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jellyfin-exporter
+  annotations:
+    # Allow Jellyfin to start so an administrator can generate the API key.
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: jellyfin-exporter
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: jellyfin-exporter
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: exporter
+          image: docker.io/rebelcore/jellyfin-exporter:v1.6.1@sha256:ac97e8ddacce783a1696a5d307b781503360c233ea5e1fd25d6e79e958367e44
+          args:
+            - --jellyfin.address=http://jellyfin
+            - --jellyfin.token-file=/credentials/token
+            - --collector.disable-defaults
+            - --collector.system
+            - --collector.transcoding
+          ports:
+            - name: metrics
+              containerPort: 9594
+          readinessProbe:
+            tcpSocket:
+              port: metrics
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: credentials
+              mountPath: /credentials
+              readOnly: true
+      volumes:
+        - name: credentials
+          secret:
+            secretName: jellyfin-exporter-credentials
+            defaultMode: 0440
+            items:
+              - key: token
+                path: token
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: jellyfin-exporter
+  labels:
+    app.kubernetes.io/name: jellyfin-exporter
+spec:
+  selector:
+    app.kubernetes.io/name: jellyfin-exporter
+  ports:
+    - name: metrics
+      port: 9594
+      targetPort: metrics
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: jellyfin-exporter
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: jellyfin-exporter
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 60s
+      metricRelabelings:
+        - action: keep
+          sourceLabels: [__name__]
+          regex: jellyfin_(up|system_(info|pending_restart)|transcoding_(active|sessions))
