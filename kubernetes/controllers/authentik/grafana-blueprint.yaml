@@ -34,4 +34,5 @@ entries:
       slug: grafana
     attrs:
       name: Grafana
+      icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/grafana.png
       provider: !KeyOf grafana-provider

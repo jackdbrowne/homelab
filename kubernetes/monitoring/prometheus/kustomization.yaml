@@ -11,6 +11,23 @@ resources:
   - technitium-metrics.yaml
   - technitium-metrics-token-sealed-secret.yaml
 
+patches:
+  # Keep the Home Assistant scrape out of the chart's catch-all alert.
+  - target:
+      group: monitoring.coreos.com
+      version: v1
+      kind: PrometheusRule
+      name: 'prometheus-general[.]rules'
+    patch: |-
+      - op: test
+        path: /spec/groups/0/rules/0/alert
+        value: TargetDown
+      - op: replace
+        path: /spec/groups/0/rules/0/expr
+        value: >-
+          100 * (count(up{job!="home-assistant"} == 0) BY (cluster, job, namespace, service)
+          / count(up{job!="home-assistant"}) BY (cluster, job, namespace, service)) > 10
+
 configMapGenerator:
   - name: technitium-dashboard
     files:

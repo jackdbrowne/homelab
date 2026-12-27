@@ -29,4 +29,5 @@ entries:
       slug: gitea
     attrs:
       name: Gitea
+      icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/gitea.png
       provider: !KeyOf gitea-provider

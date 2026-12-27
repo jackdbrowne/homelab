@@ -23,6 +23,7 @@ entries:
       slug: longhorn
     attrs:
       name: Longhorn
+      icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/longhorn.png
       provider: !KeyOf longhorn-provider
   - model: authentik_policies.policybinding
     identifiers:

@@ -11,7 +11,7 @@ resources:
 helmCharts:
   - name: opentodo
     repo: oci://ghcr.io/opentodoapp/charts
-    version: 1.24.0
+    version: 1.26.0
     releaseName: opentodo
     namespace: opentodo
     valuesFile: values.yaml

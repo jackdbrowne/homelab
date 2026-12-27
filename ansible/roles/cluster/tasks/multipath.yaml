@@ -1,0 +1,38 @@
+---
+- name: Check for existing multipath maps
+  ansible.builtin.shell: |
+    for device in /sys/class/block/dm-*; do
+      [ -r "$device/dm/uuid" ] || continue
+      read -r uuid < "$device/dm/uuid"
+      case "$uuid" in mpath-*) echo "$uuid" ;; esac
+    done
+  args:
+    executable: /bin/sh
+  changed_when: false
+  check_mode: false
+  register: multipath_maps
+
+- name: Require multipath maps to be resolved first
+  ansible.builtin.assert:
+    that: multipath_maps.stdout_lines | length == 0
+    fail_msg: "Existing multipath maps require inspection: {{ multipath_maps.stdout_lines | join(', ') }}"
+
+- name: Check multipath units
+  ansible.builtin.command: "systemctl show --property=LoadState --value {{ item }}"
+  loop:
+    - multipathd.socket
+    - multipathd.service
+  changed_when: false
+  check_mode: false
+  register: multipath_units
+
+- name: Stop, disable and mask multipath units
+  ansible.builtin.systemd_service:
+    name: "{{ item.item }}"
+    state: stopped
+    enabled: false
+    masked: true
+  loop: "{{ multipath_units.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.stdout | trim != 'not-found'

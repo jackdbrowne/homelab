@@ -1,0 +1,13 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: paperless-api-token
+  namespace: scanservjs
+spec:
+  encryptedData:
+    token: AgBURg7PdEZmf7wEznakXYvGk9OeTD+baamRBTFSEqKs/aa/BstCO8VW4fNUv5v82WLQcOJMKYNPA+NCsWUxwOYuHQQfPFVnU3IeDeselyw/Nh65h+msi1GPy4nyhbAH5ka3G0mkDSvexWXJjZ7rA+NrgBXtrd4XzlqTGv6FsYz4eq+Jw+teDf+D3FXio4JiuJC0KoBNPg3nAOr+WewvlvaJuF5aX/vIlnKwYuq69mCIH7pPM0Tkj/q8EjiF86stLRmvRuvtTvoXcbDaY8sj4uMKSeT7xSql2Iy2hU2QiDfujjeRVC2TAWcfAAO0iqITmjFp0z28dQ3j70MDErM8BPfvr7T3jGCC4ISIU3flMMSxXT5Lo8bPyJYLbKI92+cDT6n/khfj8gjivaFQrmISBMpNIkc21O4y64qY/EzheM1GSem3nBJIO4hGdYtyZa9kqfiCgz08QCD43A/GZ6QYm9SZW+bx/g4S9Nh9TVVDBGL9eqAmiyzUJDhLpvkAjN2+XKXnXJizZ72w0MDC2hmaKVvZmAVF2kTvDAIC28ixzJKUcajgszfrzYUxNLkjJZ10LK2uf3it0neqY3uZBRTSpCyoznPGrQuWKxq+MvMAPvVJEMT6nE56ZzNzZoOWGGYOY61oQkvl6Yw9YvDp8KPeaPnZF8rej22dngmJxGsbkRZFA06+Wi0YisCUqrLd/BTZkAC+tmJiwuESSCWEWoRuVOiN8OHz030XLBcAKncfwq6SysEIrzvTT996
+  template:
+    metadata:
+      name: paperless-api-token
+      namespace: scanservjs

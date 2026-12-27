@@ -1,0 +1,57 @@
+controllers:
+  homepage:
+    annotations:
+      configmap.reloader.stakater.com/reload: homepage-config
+    pod:
+      automountServiceAccountToken: false
+    containers:
+      homepage:
+        image:
+          repository: ghcr.io/gethomepage/homepage
+          tag: v2.9.1
+        env:
+          HOMEPAGE_ALLOWED_HOSTS: homepage.brwn.network
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            memory: 512Mi
+        probes:
+          liveness:
+            enabled: true
+            custom: true
+            spec:
+              tcpSocket:
+                port: 3000
+          readiness:
+            enabled: true
+            custom: true
+            spec:
+              tcpSocket:
+                port: 3000
+service:
+  homepage:
+    controller: homepage
+    ports:
+      http:
+        port: 3000
+persistence:
+  config:
+    type: configMap
+    name: homepage-config
+    globalMounts:
+      - path: /app/config/settings.yaml
+        subPath: settings.yaml
+      - path: /app/config/kubernetes.yaml
+        subPath: kubernetes.yaml
+      - path: /app/config/bookmarks.yaml
+        subPath: bookmarks.yaml
+      - path: /app/config/widgets.yaml
+        subPath: widgets.yaml
+      - path: /app/config/services.yaml
+        subPath: services.yaml
+  logs:
+    type: emptyDir
+    globalMounts:
+      - path: /app/config/logs

@@ -29,4 +29,5 @@ entries:
       slug: actual-budget
     attrs:
       name: Actual Budget
+      icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/actual-budget.png
       provider: !KeyOf actual-budget-provider

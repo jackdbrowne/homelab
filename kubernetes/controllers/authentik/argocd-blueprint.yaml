@@ -37,4 +37,5 @@ entries:
       slug: argocd
     attrs:
       name: Argo CD
+      icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/argo-cd.png
       provider: !KeyOf argocd-provider

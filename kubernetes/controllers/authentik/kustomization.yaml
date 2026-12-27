@@ -15,6 +15,7 @@ resources:
 configMapGenerator:
   - name: authentik-sso-blueprint
     files:
+      - verified-email-blueprint.yaml
       - mealie-blueprint.yaml
       - vikunja-blueprint.yaml
       - opentodo-blueprint.yaml
