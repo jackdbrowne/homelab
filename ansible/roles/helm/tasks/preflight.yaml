@@ -1,0 +1,21 @@
+---
+- name: Read installed Helm version
+  ansible.builtin.command: "{{ helm_install_dir }}/helm version --short"
+  register: provision_helm
+  changed_when: false
+  check_mode: false
+
+- name: Validate the Helm target before changing any host
+  ansible.builtin.assert:
+    that:
+      - current is match(version_pattern)
+      - helm_version is match(version_pattern)
+      - helm_version[1:] is version(current[1:], '>=', version_type='semver')
+      - current.split('.')[0] == helm_version.split('.')[0] or provision_allow_helm_major | default(false) | bool
+    success_msg: "Helm {{ current }} → {{ helm_version }}"
+    fail_msg: >-
+      Refusing Helm {{ current }} → {{ helm_version }}. Check version formats and downgrades.
+      For a reviewed major upgrade pass -e provision_allow_helm_major=true.
+  vars:
+    current: "{{ provision_helm.stdout.split('+')[0] }}"
+    version_pattern: '^v[0-9]+\.[0-9]+\.[0-9]+$'

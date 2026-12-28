@@ -9,6 +9,7 @@
     mode: "0644"
 
 - name: Construct K3s server config
+  no_log: true
   block:
     # Start with an empty config
     - name: Set empty server config
@@ -53,7 +54,8 @@
 - name: Configure the API VIP on participating servers
   when: k3s_server_vip_enabled | bool
   block:
-    - name: Configure the API VIP VLAN
+    - name: Configure the VLAN during initial installation
+      when: provision_initial_install
       block:
         - name: Persist the API VIP VLAN in Netplan
           ansible.builtin.template:
@@ -99,159 +101,100 @@
         mode: "0644"
 
 - name: Remove the kube-vip static pod from non-participating servers
-  when: not (k3s_server_vip_enabled | bool)
+  when: provision_initial_install and not (k3s_server_vip_enabled | bool)
   ansible.builtin.file:
     path: /var/lib/rancher/k3s/agent/pod-manifests/kube-vip.yaml
     state: absent
 
-- name: Init first server node
-  when: inventory_hostname == groups['server'][0]
-  block:
-
-    - name: Write K3s server configuration
-      when: not ansible_check_mode
-      ansible.builtin.copy:
-        content: "{{ k3s_server_config | to_nice_yaml }}"
-        dest: /etc/rancher/k3s/config.yaml
-        mode: "0640"
-      register: k3s_server_config_result
-
-    - name: Reload systemd daemon
-      when:
-        - not ansible_check_mode
-        - ansible_facts['service_mgr'] == 'systemd'
-      ansible.builtin.systemd:
-        daemon_reload: true
-
-    - name: Enable and start K3s service
-      when: not ansible_check_mode
-      ansible.builtin.service:
-        name: k3s
-        state: restarted
-        enabled: true
-
-    - name: Pause to allow first server startup
-      when: (groups['server'] | length) > 1
-      ansible.builtin.pause:
-        seconds: 10
-    
-    - name: Copy kubeconfig to client
-      ansible.builtin.include_tasks: kubeconfig.yaml
-
-    - name: Read the join token from the first server
-      when:
-        - not ansible_check_mode
-        - token is not defined
-      block:
-        - name: Wait for token
-          ansible.builtin.wait_for:
-            path: /var/lib/rancher/k3s/server/token
-
-        - name: Read node-token
-          ansible.builtin.slurp:
-            src: /var/lib/rancher/k3s/server/token
-          register: k3s_server_node_token
-
-        - name: Store token for later servers
-          # noqa var-naming[no-role-prefix]
-          ansible.builtin.set_fact:
-            random_token: "{{ k3s_server_node_token.content | b64decode | regex_replace('\n', '') }}"
-
-# Limit join checks to completed and current batches during serial installation.
-- name: Count the servers this play has already started
+- name: Use the first server's token on joining servers
+  when: inventory_hostname != groups['server'][0] and k3s_token is not defined
   ansible.builtin.set_fact:
-    k3s_server_started_count: "{{ ansible_play_hosts_all.index(ansible_play_batch[-1]) + 1 }}"
+    k3s_server_config: "{{ k3s_server_config | combine({'token': hostvars[groups['server'][0]].random_token}) }}"
+  no_log: true
 
-- name: Start other server if any and verify status
-  when:
-    - (groups['server'] | length) > 1
-    - inventory_hostname != groups['server'][0]
-  block:
-    - name: Use the first server's token on joining servers
-      when: token is not defined and hostvars[groups['server'][0]].random_token is defined
-      # noqa var-naming[no-role-prefix]
-      ansible.builtin.set_fact:
-        k3s_server_config: "{{ k3s_server_config | combine({'token': hostvars[groups['server'][0]].random_token}) }}"
+- name: Write K3s server configuration
+  ansible.builtin.copy:
+    content: "{{ k3s_server_config | to_nice_yaml }}"
+    dest: /etc/rancher/k3s/config.yaml
+    mode: "0640"
+  register: k3s_server_config_result
+  no_log: true
+  diff: false
 
-    - name: Write K3s server configuration
-      when: not ansible_check_mode
-      ansible.builtin.copy:
-        content: "{{ k3s_server_config | to_nice_yaml }}"
-        dest: /etc/rancher/k3s/config.yaml
-        mode: "0640"
-      register: k3s_server_config_result
-    
-    - name: Reload systemd daemon
-      when:
-        - not ansible_check_mode
-        - ansible_facts['service_mgr'] == 'systemd'
-      ansible.builtin.systemd:
-        daemon_reload: true
+- name: Determine whether K3s needs a restart
+  ansible.builtin.import_tasks: service_state.yaml
 
-    - name: Restart K3s service
-      when:
-        - ansible_facts.services['k3s.service'] is defined
-        - ansible_facts.services['k3s.service'].state == 'running'
-      ansible.builtin.service:
-        name: k3s
-        state: restarted
+- name: Enable K3s and restart only for changed inputs
+  ansible.builtin.systemd_service:
+    name: k3s
+    enabled: true
+    daemon_reload: "{{ k3s_service.changed }}"
+    state: "{{ k3s_server_service_state }}"
+  when: not ansible_check_mode
 
-    - name: Enable and start K3s service
-      when: ansible_facts.services['k3s.service'] is not defined or ansible_facts.services['k3s.service'].state != 'running'
-      ansible.builtin.service:
-        name: k3s
-        state: started
-        enabled: true
-
-    - name: Verify that the servers started so far joined
-      when: not ansible_check_mode
-      ansible.builtin.command:
-        cmd: >
-          k3s kubectl get nodes -l "node-role.kubernetes.io/control-plane=true" -o=jsonpath="{.items[*].metadata.name}"
-      register: k3s_server_nodes
-      until:
-        - k3s_server_nodes.rc == 0
-        - (k3s_server_nodes.stdout.split() | length) >= (k3s_server_started_count | int)
-      retries: 20
-      delay: 10
-      changed_when: false
-
-- name: Wait for control plane to be ready
-  run_once: true
-  block:
-    - name: Wait for control plane using api_endpoint
-      ansible.builtin.wait_for:
-        host: "{{ k3s_server_api_endpoint }}"
-        port: "{{ k3s_server_api_port }}"
-        timeout: 60
-      changed_when: false
-
-  rescue:
-    - name: Wait for control plane using localhost
-      ansible.builtin.wait_for:
-        host: localhost
-        port: "{{ k3s_server_api_port }}"
-        timeout: 60
-      changed_when: false
-
-- name: Wait for the servers started so far to be etcd voters
-  when:
-    - not ansible_check_mode
-    - (groups['server'] | length) > 1
-  ansible.builtin.command:
-    cmd: >-
-      k3s kubectl --request-timeout=10s get nodes -l "node-role.kubernetes.io/etcd=true"
-      -o=jsonpath='{range .items[*]}{.metadata.name}={.status.conditions[?(@.type=="EtcdIsVoter")].status}{"\n"}{end}'
-  register: k3s_server_etcd_voters
-  until:
-    - k3s_server_etcd_voters.rc == 0
-    - (k3s_server_etcd_voters.stdout.split() | length) >= (k3s_server_started_count | int)
-    - (k3s_server_etcd_voters.stdout.split() | reject('search', '=True$') | list | length) == 0
+- name: Wait for the local API to become ready
+  ansible.builtin.command: k3s kubectl --request-timeout=10s get --raw=/readyz
+  register: k3s_local_api
+  until: k3s_local_api.rc == 0
   retries: 30
-  delay: 10
+  delay: 5
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Verify the running version on this server
+  ansible.builtin.command: >-
+    k3s kubectl --request-timeout=10s get node {{ inventory_hostname }} -o=jsonpath='{.status.nodeInfo.kubeletVersion}'
+  register: k3s_live_version
+  until: k3s_live_version.rc == 0 and k3s_live_version.stdout == k3s_version
+  retries: 30
+  delay: 5
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Wait for the pinned kube-vip image before checking pod readiness
+  when: not ansible_check_mode and not provision_initial_install and k3s_server_vip_enabled | bool
+  ansible.builtin.command: >-
+    k3s kubectl --request-timeout=10s -n kube-system get pod kube-vip-{{ inventory_hostname }}
+    -o=jsonpath='{.spec.containers[0].image}'
+  register: k3s_vip_image
+  until: k3s_vip_image.rc == 0 and k3s_vip_image.stdout == desired_image
+  vars:
+    desired_image: "{{ (lookup('template', 'kube-vip.pod.yaml.j2') | from_yaml).spec.containers[0].image }}"
+  retries: 30
+  delay: 5
+  changed_when: false
+
+- name: Read the join token from the first server
+  when:
+    - inventory_hostname == groups['server'][0]
+    - k3s_token is not defined
+    - groups['server'] | length > 1
+  no_log: true
+  block:
+    - name: Read node-token
+      ansible.builtin.slurp:
+        src: /var/lib/rancher/k3s/server/token
+      register: k3s_server_node_token
+
+    - name: Store token for later servers
+      ansible.builtin.set_fact:
+        random_token: "{{ k3s_server_node_token.content | b64decode | trim }}"
+
+- name: Copy kubeconfig to client during initial installation
+  ansible.builtin.include_tasks: kubeconfig.yaml
+  when: provision_initial_install and inventory_hostname == groups['server'][0]
+
+# Nodes cannot become Ready until Cilium is installed at the end of bootstrap.
+- name: Wait for the servers started so far to be etcd voters
+  when: provision_initial_install and groups['server'] | length > 1
+  ansible.builtin.command: >-
+    k3s kubectl wait --timeout=300s --for=condition=EtcdIsVoter
+    {{ ansible_play_hosts_all[:ansible_play_hosts_all.index(inventory_hostname) + 1]
+       | map('regex_replace', '^', 'node/') | join(' ') }}
   changed_when: false
 
 - name: Create symlinks
+  when: provision_initial_install
   ansible.builtin.file:
     path: '/usr/local/bin/{{ item }}'
     src: '/usr/local/bin/k3s'
@@ -262,6 +205,6 @@
     - kubectl
 
 - name: Setup kubectl for users
-  when: kubectl_users is defined and (kubectl_users | length) > 0
+  when: provision_initial_install and kubectl_users is defined and (kubectl_users | length) > 0
   ansible.builtin.include_tasks: setup_kubectl.yaml
   loop: "{{ kubectl_users }}"

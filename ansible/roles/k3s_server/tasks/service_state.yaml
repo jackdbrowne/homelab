@@ -1,0 +1,15 @@
+---
+- name: Select K3s service state
+  ansible.builtin.set_fact:
+    k3s_server_service_state: >-
+      {{ 'restarted' if not provision_initial_install and
+         (k3s_service.changed or k3s_server_config_result.changed or
+          k3s_registries.changed or k3s_kubelet.changed or
+          k3s_download_x64.changed | default(false) or
+          k3s_download_arm64.changed | default(false) or
+          provision_k3s_running.stdout != k3s_version)
+         else 'started' }}
+
+- name: Report planned K3s service state
+  ansible.builtin.debug:
+    msg: "K3s service state → {{ k3s_server_service_state }}"

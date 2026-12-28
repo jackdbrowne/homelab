@@ -74,17 +74,37 @@ cd ansible
 ansible-galaxy collection install -r collections/requirements.yaml
 ```
 
-> **Before running the playbooks:** `bootstrap.yaml` configures sudo and disables SSH password and root login, so verify key-based access first. `provisioning.yaml` can format configured disks, reboot hosts and restart K3s. Server provisioning runs one node at a time.
+### Existing cluster
+
+Run from a reviewed checkout with a current recovery plan. Review the pins, configuration changes and release notes first. A K3s restart or kube-vip replacement can briefly interrupt traffic.
 
 ```sh
-# On initially prepared hosts, if the SSH and sudo setup is needed:
-ansible-playbook bootstrap.yaml
-
-# Provision or update the cluster:
+ansible-playbook provisioning.yaml --check
 ansible-playbook provisioning.yaml
 ```
 
-Provisioning fetches a kubeconfig to `ansible/kubeconfig`; the K3s role may also merge a context into the control machine's kubeconfig. Treat both as credentials. `ansible/kubeconfig` is not currently ignored by Git, so do not commit it.
+The default run reconciles Helm, K3s (binary, systemd unit, server config, registries and kubelet settings) and the kube-vip static pod on participating servers. Use `--tags helm` or `--tags k3s` to narrow both commands. The K3s tag includes kube-vip. Use the full inventory even with tags.
+
+- Preflight checks all servers, their configured data mounts, the VIP interface, installed and running versions and cluster health. Unknown versions, downgrades and skipped K3s minor versions stop the run. A Helm major upgrade requires `-e provision_allow_helm_major=true` on both commands after review.
+- Check mode compares managed files and reports versions and planned K3s service state. It skips downloads and service changes. Review the version messages even when the recap shows zero changed files.
+- Provisioning completes one server at a time. K3s restarts when its inputs change or its running version differs. The playbook checks API readiness, node Ready and EtcdIsVoter conditions, kube-vip pods, Cilium, CoreDNS and Longhorn volumes before proceeding. These checks do not verify application traffic, backups or etcd quorum independently.
+- On failure, inspect the affected server before retrying. There is no automatic rollback. If a run stopped between writing configuration and restarting K3s, verify that the running process loaded those files.
+
+Reruns leave host preparation, disk formatting, OS updates, reboots, Netplan, kubeconfigs and controller bootstrap alone. Argo CD reconciles the components it owns. Plan Cilium CLI and Gateway API CRD upgrades separately.
+
+### Fresh cluster only
+
+`bootstrap.yaml` configures sudo and disables SSH password and root login. Verify key access first. Review the disk mapping carefully because initial provisioning can format configured disks, upgrade the OS, reboot hosts and merge a context into the control machine's kubeconfig.
+
+```sh
+# Only if SSH and sudo setup is needed
+ansible-playbook bootstrap.yaml
+
+# Only for a fresh installation across the entire inventory
+ansible-playbook provisioning.yaml -e provision_bootstrap=true
+```
+
+The bootstrap flag requires all servers to lack K3s state. In this mode `--check` stops after inventory and installation-state checks. Partial installations, replacing nodes and cluster recovery require separate investigation. Never remove state just to pass this guard.
 
 `reset.yaml` is not a documented recovery procedure: it references a `k3s` role and `reset` task that are absent from this repository. Do not rely on it without first resolving that dependency and understanding its effects.
 
@@ -110,7 +130,7 @@ kustomize build kubernetes/networking/external-dns >/dev/null
 kustomize build --enable-helm kubernetes/networking/cilium >/dev/null
 ```
 
-From `ansible/`, `ansible-playbook provisioning.yaml --syntax-check` checks playbook syntax when the required collections and vault access are available. Rendering and syntax checks do not establish that a change will work on the live cluster.
+From `ansible/`, `ansible-playbook provisioning.yaml --syntax-check` checks playbook syntax when the required collections and vault access are available. Run `python3 tests/test_provisioning.py` for offline tests with simulated hosts. Rendering and syntax checks do not establish that a change will work on the live cluster.
 
 ## 🔐 Secrets and recovery
 

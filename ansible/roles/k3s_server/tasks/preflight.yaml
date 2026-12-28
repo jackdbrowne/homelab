@@ -1,0 +1,44 @@
+---
+- name: Verify configured data mounts without formatting or remounting
+  ansible.builtin.command:
+    argv: [findmnt, --noheadings, --mountpoint, "{{ item.dir }}", --source, "{{ item.disk }}", --types, "{{ item.fstype }}"]
+  loop: "{{ disk_mounts | default([]) }}"
+  changed_when: false
+  check_mode: false
+
+- name: Require a running server
+  ansible.builtin.command: systemctl is-active k3s
+  changed_when: false
+  check_mode: false
+
+- name: Verify cluster health before provisioning
+  ansible.builtin.import_tasks: health.yaml
+  run_once: true
+
+- name: Check the kube-vip image on participating servers
+  when: k3s_server_vip_enabled | bool
+  block:
+    - name: Check the configured VLAN address without reapplying Netplan
+      ansible.builtin.command: "ip -4 -o address show dev {{ k3s_server_vip_interface }}"
+      register: provision_vip_address
+      changed_when: false
+      check_mode: false
+      failed_when: provision_vip_address.rc != 0 or k3s_server_vip_vlan.address not in provision_vip_address.stdout.split()
+
+    - name: Read the current kube-vip image
+      ansible.builtin.command: >-
+        k3s kubectl --request-timeout=10s -n kube-system get pod kube-vip-{{ inventory_hostname }}
+        -o=jsonpath='{.spec.containers[0].image}'
+      register: provision_vip_image
+      changed_when: false
+      check_mode: false
+
+    - name: Refuse unknown kube-vip versions or downgrades
+      ansible.builtin.assert:
+        that:
+          - provision_vip_image.stdout is match(image_pattern)
+          - desired_image is match(image_pattern)
+          - desired_image.split(':v')[-1] is version(provision_vip_image.stdout.split(':v')[-1], '>=', version_type='semver')
+      vars:
+        desired_image: "{{ (lookup('template', 'kube-vip.pod.yaml.j2') | from_yaml).spec.containers[0].image }}"
+        image_pattern: '^ghcr\.io/kube-vip/kube-vip:v[0-9]+\.[0-9]+\.[0-9]+$'
