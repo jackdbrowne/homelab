@@ -1,5 +1,7 @@
 apiVersion: kubelet.config.k8s.io/v1beta1
 kind: KubeletConfiguration
+imageGCHighThresholdPercent: 75
+imageGCLowThresholdPercent: 70
 evictionHard:
   imagefs.available: "15%"
   imagefs.inodesFree: "5%"
@@ -8,16 +10,16 @@ evictionHard:
   nodefs.inodesFree: "5%"
 evictionMaxPodGracePeriod: 60
 evictionMinimumReclaim:
-  imagefs.available: "15%"
+  imagefs.available: "5%"
   imagefs.inodesFree: "5%"
   memory.available: "500Mi"
-  nodefs.available: "10%"
+  nodefs.available: "5%"
   nodefs.inodesFree: "5%"
 evictionSoft:
-  imagefs.available: "30%"
+  imagefs.available: "20%"
   imagefs.inodesFree: "10%"
   memory.available: "1Gi"
-  nodefs.available: "30%"
+  nodefs.available: "20%"
   nodefs.inodesFree: "10%"
 evictionSoftGracePeriod:
   imagefs.available: "2m"
