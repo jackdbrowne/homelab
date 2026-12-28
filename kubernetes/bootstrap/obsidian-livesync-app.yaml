@@ -33,4 +33,4 @@ spec:
         maxDuration: 5m
   info:
     - name: Description
-      value: 'CouchDB backend for Obsidian Self-hosted LiveSync'
+      value: 'CouchDB and MCP server for Obsidian Self-hosted LiveSync'
