@@ -4,6 +4,7 @@ metadata:
   name: traefik-gateway-public
   annotations:
     external-dns.alpha.kubernetes.io/target: 61169ab8-1666-4c7c-b64c-6b78de67ffa5.cfargotunnel.com
+    external-dns.kubernetes.io/target: 61169ab8-1666-4c7c-b64c-6b78de67ffa5.cfargotunnel.com
 spec:
   gatewayClassName: traefik
   listeners:
