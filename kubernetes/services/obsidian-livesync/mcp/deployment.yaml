@@ -34,13 +34,13 @@ spec:
             - name: COUCHDB_USER
               valueFrom:
                 secretKeyRef:
-                  name: obsidian-sync-user
-                  key: username
+                  name: obsidian-livesync-credentials
+                  key: adminUsername
             - name: COUCHDB_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: obsidian-sync-user
-                  key: password
+                  name: obsidian-livesync-credentials
+                  key: adminPassword
             - name: COUCHDB_PASSPHRASE
               valueFrom:
                 secretKeyRef:
