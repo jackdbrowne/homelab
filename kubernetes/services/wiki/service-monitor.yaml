@@ -1,0 +1,12 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: wiki
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: wiki
+      app.kubernetes.io/component: wiki
+  endpoints:
+    - port: http
+      path: /metrics

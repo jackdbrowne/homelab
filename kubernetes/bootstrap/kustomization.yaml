@@ -30,6 +30,7 @@ resources:
   - paperless-app.yaml
   - actual-budget-app.yaml
   - mealie-app.yaml
+  - wiki-app.yaml
   - vikunja-app.yaml
   - opentodo-app.yaml
   - obsidian-livesync-app.yaml
