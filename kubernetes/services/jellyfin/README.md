@@ -2,7 +2,16 @@
 
 After Argo CD syncs, open [Jellyfin](https://jellyfin.brwn.network) on the internal network and complete the setup wizard. Add a media library after mounting the media source read-only in the deployment. The manifests provide the server and configuration volume. The media source still needs to be specified.
 
-The Intel device plugin exposes `gpu.intel.com/i915` on `pve-k3s-01`. Jellyfin requests one device and seeds Quick Sync with `/dev/dri/renderD128` on a fresh configuration volume. The dashboard can change these settings later. Longhorn stores the database and configuration at `/config`. The pod uses node-local scratch space at `/cache`.
+The Intel device plugin exposes `gpu.intel.com/i915` on `pve-k3s-01` and
+`pve-k3s-02`. Jellyfin requests one device and prefers `pve-k3s-01` when
+scheduling. Both guests use `/dev/dri/renderD128` with render group ID 991.
+Jellyfin seeds Quick Sync on a fresh configuration volume. The dashboard can
+change these settings later.
+
+Longhorn stores the database and configuration at `/config` and reattaches the
+volume when Jellyfin starts on the other node. The pod uses node-local scratch
+space at `/cache`. A move interrupts active streams. Mount the same media on
+both nodes so it remains available after a move.
 
 To verify GPU access after sync, run:
 

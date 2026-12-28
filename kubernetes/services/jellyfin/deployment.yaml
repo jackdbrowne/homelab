@@ -15,8 +15,24 @@ spec:
         app.kubernetes.io/name: jellyfin
     spec:
       automountServiceAccountToken: false
-      nodeSelector:
-        kubernetes.io/hostname: pve-k3s-01
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values:
+                      - pve-k3s-01
+                      - pve-k3s-02
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values:
+                      - pve-k3s-01
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -24,7 +40,7 @@ spec:
         fsGroup: 1000
         fsGroupChangePolicy: OnRootMismatch
         supplementalGroups:
-          # Render device group on pve-k3s-01.
+          # Render device group on both Proxmox K3s VMs.
           - 991
         seccompProfile:
           type: RuntimeDefault

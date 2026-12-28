@@ -33,4 +33,4 @@ spec:
         maxDuration: 5m
   info:
     - name: Description
-      value: 'Intel GPU device plugin for the K3s media node'
+      value: 'Intel GPU device plugin for the Proxmox K3s nodes'

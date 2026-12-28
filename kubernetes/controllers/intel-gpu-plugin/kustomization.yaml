@@ -12,8 +12,17 @@ patches:
       name: intel-gpu-plugin
     patch: |-
       - op: add
-        path: /spec/template/spec/nodeSelector/kubernetes.io~1hostname
-        value: pve-k3s-01
+        path: /spec/template/spec/affinity
+        value:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: kubernetes.io/hostname
+                      operator: In
+                      values:
+                        - pve-k3s-01
+                        - pve-k3s-02
       - op: add
         path: /spec/template/spec/automountServiceAccountToken
         value: false
