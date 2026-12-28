@@ -22,7 +22,7 @@ spec:
         fsGroup: 1000
       containers:
         - name: mcp
-          image: ghcr.io/es617/obsidian-sync-mcp:v0.15.0@sha256:b99f6e2ff32c605829c032b0b9806f3c51d21798dd2baab038c4b5b42b34127e
+          image: ghcr.io/es617/obsidian-sync-mcp:v0.16.1@sha256:c8c5a02c806a3f9848078fa194081e0106d72b05f966c61161010f634f6c7f8a
           ports:
             - name: http
               containerPort: 8787
