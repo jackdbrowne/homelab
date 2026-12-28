@@ -7,3 +7,4 @@ resources:
   - http-route.yaml
   - pvc.yaml
   - auth-secret.yaml
+  - vault-config-secret.yaml
