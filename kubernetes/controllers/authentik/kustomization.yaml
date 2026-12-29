@@ -9,7 +9,6 @@ resources:
   - longhorn-reference-grant.yaml
   - credentials-secret.yaml
   - sso-credentials-secret.yaml
-  - jellyfin-oidc-secret.yaml
   - postgres-cluster.yaml
   - postgres-podmonitor.yaml
 

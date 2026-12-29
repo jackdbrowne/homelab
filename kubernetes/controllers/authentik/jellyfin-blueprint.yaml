@@ -44,6 +44,7 @@ entries:
     attrs:
       name: Jellyfin
       provider: !KeyOf jellyfin-provider
+      icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/jellyfin.png
   - model: authentik_policies.policybinding
     identifiers:
       target: !KeyOf jellyfin-application
