@@ -41,7 +41,7 @@ generatorOptions:
 helmCharts:
   - name: kube-prometheus-stack
     repo: https://prometheus-community.github.io/helm-charts
-    version: 85.4.0
+    version: 96.11.1
     releaseName: prometheus
     namespace: prometheus
     valuesFile: values.yaml
@@ -49,7 +49,7 @@ helmCharts:
 
   - name: prometheus-blackbox-exporter
     repo: https://prometheus-community.github.io/helm-charts
-    version: 12.0.0
+    version: 12.1.1
     releaseName: blackbox
     namespace: prometheus
     valuesFile: blackbox-values.yaml

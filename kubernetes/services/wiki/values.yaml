@@ -1,0 +1,27 @@
+admin:
+  email: admin@wiki.brwn.network
+  existingSecret: wiki-credentials
+
+postgresql:
+  enabled: false
+
+externalDatabase:
+  parameters:
+    host: wiki-db-rw
+    existingSecret: wiki-db-app
+
+# Match the node AppArmor workaround used by the other services.
+podSecurityContext:
+  appArmorProfile:
+    type: Unconfined
+
+config:
+  scheduler:
+    workers: 1
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 512Mi
+  limits:
+    memory: 1Gi

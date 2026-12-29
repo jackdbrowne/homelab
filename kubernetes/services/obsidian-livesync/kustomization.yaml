@@ -8,6 +8,7 @@ resources:
   - http-route.yaml
   - network-policy.yaml
   - pod-monitor.yaml
+  - mcp
 
 helmCharts:
   - name: couchdb

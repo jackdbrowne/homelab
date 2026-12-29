@@ -25,3 +25,14 @@ persistence:
 
 preUpgradeChecker:
   jobEnabled: false
+
+networkPolicies:
+  # Permit only the Prometheus workload to scrape Longhorn manager metrics.
+  metricsScrapeSources:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: prometheus
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: prometheus
+          app.kubernetes.io/instance: prometheus
