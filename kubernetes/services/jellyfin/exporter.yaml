@@ -2,11 +2,9 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: jellyfin-exporter
-  annotations:
-    # Allow Jellyfin to start so an administrator can generate the API key.
-    argocd.argoproj.io/sync-wave: "1"
 spec:
-  replicas: 1
+  # Scale to one when the Jellyfin API key is sealed and added to this component.
+  replicas: 0
   selector:
     matchLabels:
       app.kubernetes.io/name: jellyfin-exporter

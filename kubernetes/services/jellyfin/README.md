@@ -70,10 +70,9 @@ admin dashboard.
 
 ## Prometheus exporter
 
-After completing the setup wizard, create a dedicated API key in Jellyfin
-under Dashboard → API Keys. The exporter starts when Sealed Secrets creates
-`jellyfin-exporter-credentials` in the `jellyfin` namespace. Jellyfin can serve
-traffic while the exporter is waiting for the key.
+The exporter starts at zero replicas so Jellyfin can complete its initial
+sync while you set up an API key. After completing the setup wizard, create a
+dedicated API key under Dashboard → API Keys.
 
 From the repository root, use Bash or Zsh to seal the key without recording it
 in shell history or saving it to a plaintext file.
@@ -91,10 +90,11 @@ printf '%s' "$jellyfin_exporter_token" |
 unset jellyfin_exporter_token
 ```
 
-Add the sealed file to this component's `kustomization.yaml` and commit it. If
-the initial Argo CD sync is already waiting for the exporter, apply that same
-sealed manifest to finish bootstrapping. For rotation, seal a new key, verify
-the scrape with it, then revoke the old key in Jellyfin.
+Add the sealed file to this component's `kustomization.yaml` and set
+`replicas: 1` on the exporter Deployment in `exporter.yaml` in the same commit.
+After Argo CD syncs, the exporter starts once the controller creates
+`jellyfin-exporter-credentials`. For rotation, seal a new key, verify the
+scrape with it, then revoke the old key in Jellyfin.
 
 The ServiceMonitor scrapes the cluster-internal service every 60 seconds. In
 Prometheus, check that the target is up and that `jellyfin_up` is 1. During a
