@@ -15,24 +15,6 @@ spec:
         app.kubernetes.io/name: jellyfin
     spec:
       automountServiceAccountToken: false
-      affinity:
-        nodeAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            nodeSelectorTerms:
-              - matchExpressions:
-                  - key: kubernetes.io/hostname
-                    operator: In
-                    values:
-                      - pve-k3s-01
-                      - pve-k3s-02
-          preferredDuringSchedulingIgnoredDuringExecution:
-            - weight: 100
-              preference:
-                matchExpressions:
-                  - key: kubernetes.io/hostname
-                    operator: In
-                    values:
-                      - pve-k3s-01
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
