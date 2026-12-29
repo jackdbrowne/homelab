@@ -42,13 +42,6 @@ worker:
   envFrom:
     - secretRef:
         name: sso-client-credentials
-  # Roll out the worker and wait for the new key before importing the blueprint.
-  env:
-    - name: JELLYFIN_OIDC_CLIENT_SECRET
-      valueFrom:
-        secretKeyRef:
-          name: sso-client-credentials
-          key: JELLYFIN_OIDC_CLIENT_SECRET
   replicas: 1
   resources:
     requests:
