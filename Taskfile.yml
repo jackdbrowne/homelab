@@ -2,6 +2,42 @@ version: '3'
 
 tasks:
   check:
-    desc: Check both OpenTofu roots without initializing remote state
+    desc: Check all OpenTofu roots without initializing remote state
     cmds:
       - sh infra/check.sh
+
+  r2:init:
+    desc: Initialize the R2 bootstrap with local state
+    requires:
+      vars: [TF_VAR_state_passphrase]
+    cmds:
+      - tofu -chdir=infra/r2 init -input=false -lockfile=readonly
+
+  r2:plan:
+    desc: Preview changes to the state bucket
+    requires:
+      vars: &bucket_vars [TF_VAR_r2_account_id, TF_VAR_r2_bucket, TF_VAR_state_passphrase, CLOUDFLARE_API_TOKEN]
+    cmds:
+      - tofu -chdir=infra/r2 plan -input=false
+
+  r2:apply:
+    desc: Review a fresh plan and confirm state bucket changes interactively
+    interactive: true
+    requires:
+      vars: *bucket_vars
+    cmds:
+      - tofu -chdir=infra/r2 apply
+
+  proxmox:init:
+    desc: Initialize Proxmox state in the existing R2 bucket
+    requires:
+      vars: &backend_vars [TF_VAR_r2_account_id, TF_VAR_r2_bucket, TF_VAR_state_passphrase, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY]
+    cmds:
+      - tofu -chdir=infra/proxmox init -input=false -lockfile=readonly
+
+  talos:init:
+    desc: Initialize Talos state in the existing R2 bucket
+    requires:
+      vars: *backend_vars
+    cmds:
+      - tofu -chdir=infra/talos init -input=false -lockfile=readonly

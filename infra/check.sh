@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 tofu fmt -check -recursive
-for root in proxmox talos; do
+for root in r2 proxmox talos; do
   export TF_DATA_DIR="$scratch/$root"
   tofu -chdir="$root" init -backend=false -input=false -lockfile=readonly
   tofu -chdir="$root" validate
