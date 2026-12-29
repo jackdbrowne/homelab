@@ -11,8 +11,12 @@ change these settings later.
 
 Longhorn stores the database and configuration at `/config` and reattaches the
 volume when Jellyfin starts on the other node. The pod uses node-local scratch
-space at `/cache`. A move interrupts active streams. Mount the same media on
-both nodes so it remains available after a move.
+space at `/cache`. The cache has a 4 GiB limit. Jellyfin reserves 5 GiB of
+ephemeral storage and can use the remaining 1 GiB for container logs and its
+writable layer. Kubelet can evict the pod if it exceeds either storage limit.
+Recheck free space and kubelet eviction thresholds on both nodes before
+increasing the budget. A move interrupts active streams. Mount the same media
+on both nodes so it remains available after a move.
 
 To verify GPU access after sync, run:
 
