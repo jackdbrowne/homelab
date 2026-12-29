@@ -21,7 +21,8 @@ resources:
   - cloudflared-app.yaml
   - cloudnative-pg-app.yaml
   - reloader-app.yaml
-  # Wave 5: Identity and remaining monitoring
+  # Wave 5: Identity, device plugins and remaining monitoring
+  - intel-gpu-plugin-app.yaml
   - authentik-app.yaml
   - metrics-server-app.yaml
   # Wave 6: Applications
@@ -35,6 +36,7 @@ resources:
   - opentodo-app.yaml
   - obsidian-livesync-app.yaml
   - it-tools-app.yaml
+  - jellyfin-app.yaml
   - scanservjs-app.yaml
   - unifi-app.yaml
   - homepage-app.yaml

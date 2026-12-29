@@ -1,0 +1,28 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: intel-gpu-plugin
+
+resources:
+  - namespace.yaml
+  - https://github.com/intel/intel-device-plugins-for-kubernetes//deployments/gpu_plugin/base?ref=v0.36.0
+
+patches:
+  - target:
+      kind: DaemonSet
+      name: intel-gpu-plugin
+    patch: |-
+      - op: add
+        path: /spec/template/spec/affinity
+        value:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: kubernetes.io/hostname
+                      operator: In
+                      values:
+                        - pve-k3s-01
+                        - pve-k3s-02
+      - op: add
+        path: /spec/template/spec/automountServiceAccountToken
+        value: false
