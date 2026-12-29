@@ -1,0 +1,39 @@
+version: 1
+metadata:
+  name: Wiki.js SSO
+entries:
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: Shared verified email scope
+      required: true
+  - model: authentik_providers_oauth2.oauth2provider
+    id: wiki-provider
+    identifiers:
+      name: Wiki.js OIDC
+    attrs:
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      client_type: confidential
+      grant_types:
+        - authorization_code
+        - refresh_token
+      client_id: wiki
+      client_secret: !Env WIKI_OIDC_CLIENT_SECRET
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      redirect_uris:
+        # Wiki.js generates a UUID when the OIDC strategy is created.
+        - matching_mode: regex
+          url: '^https://wiki\.brwn\.network/_api/auth/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/callback$'
+          redirect_uri_type: authorization
+      property_mappings:
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-openid]]
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-profile]]
+        - !Find [authentik_providers_oauth2.scopemapping, [name, Verified email address]]
+  - model: authentik_core.application
+    identifiers:
+      slug: wiki
+    attrs:
+      name: Wiki.js
+      icon: https://cdn.js.wiki/images/wikijs-butterfly.svg
+      provider: !KeyOf wiki-provider

@@ -17,6 +17,7 @@ configMapGenerator:
     files:
       - verified-email-blueprint.yaml
       - mealie-blueprint.yaml
+      - wiki-blueprint.yaml
       - vikunja-blueprint.yaml
       - opentodo-blueprint.yaml
       - actual-budget-blueprint.yaml
