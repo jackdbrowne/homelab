@@ -1,0 +1,7 @@
+version: '3'
+
+tasks:
+  check:
+    desc: Check both OpenTofu roots without initializing remote state
+    cmds:
+      - sh infra/check.sh

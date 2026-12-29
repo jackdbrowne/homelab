@@ -41,6 +41,8 @@ The manifests are the source of truth for addresses, hostnames, versions and com
 
 ## 📁 Repository map
 
+[OpenTofu foundations](infra/README.md) for the planned Talos rebuild live in `infra/`. These roots currently manage no resources.
+
 ```text
 ansible/
 ├── inventory/cluster/     Hosts, variables and encrypted vault
