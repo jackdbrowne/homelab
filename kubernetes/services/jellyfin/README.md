@@ -1,6 +1,14 @@
 # Jellyfin
 
-After Argo CD syncs, open [Jellyfin](https://jellyfin.brwn.network) on the internal network and complete the setup wizard. Add a media library after mounting the media source read-only in the deployment. The manifests provide the server and configuration volume. The media source still needs to be specified.
+After Argo CD syncs, open [Jellyfin](https://jellyfin.brwn.network) on the
+internal network and complete the setup wizard if needed. Add libraries using
+folders under `/media`.
+
+The NAS exports `nas.brwn.network:/volume1/JellyfinMedia` read-only over NFS
+to both Proxmox K3s VMs. Put media on the NAS and keep it readable through
+that export. Jellyfin mounts the share at `/media` and stores its own
+configuration and metadata on Longhorn. The media claim's size is used for
+Kubernetes binding and does not reserve space or set a quota on the NAS.
 
 The Intel device plugin exposes `gpu.intel.com/i915` on `pve-k3s-01` and
 `pve-k3s-02`. Jellyfin requests one device and can run on either VM with an
@@ -18,8 +26,8 @@ space at `/cache`. The cache has a 4 GiB limit. Jellyfin reserves 5 GiB of
 ephemeral storage and can use the remaining 1 GiB for container logs and its
 writable layer. Kubelet can evict the pod if it exceeds either storage limit.
 Recheck free space and kubelet eviction thresholds on both nodes before
-increasing the budget. A move interrupts active streams. Mount the same media
-on both nodes so it remains available after a move.
+increasing the budget. A move interrupts active streams. The same NAS share
+is available from either VM.
 
 To verify GPU access after sync, run:
 
