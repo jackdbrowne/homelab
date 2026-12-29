@@ -7,4 +7,6 @@
     <string>h264</string>
     <string>hevc</string>
   </HardwareDecodingCodecs>
+  <EnableThrottling>true</EnableThrottling>
+  <EnableSegmentDeletion>true</EnableSegmentDeletion>
 </EncodingOptions>

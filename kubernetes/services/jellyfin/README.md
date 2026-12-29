@@ -6,8 +6,11 @@ The Intel device plugin exposes `gpu.intel.com/i915` on `pve-k3s-01` and
 `pve-k3s-02`. Jellyfin requests one device and can run on either VM with an
 available Intel GPU. Both guests use `/dev/dri/renderD128` with render group
 ID 991.
-Jellyfin seeds Quick Sync on a fresh configuration volume. The dashboard can
-change these settings later.
+On a fresh configuration volume, Jellyfin enables Quick Sync, **Throttle
+Transcodes**, and **Delete Segments**. Throttling keeps transcodes from running
+too far ahead of playback. Segment deletion removes older segments after clients
+download them. For an existing configuration volume, manage these settings
+under Dashboard → Playback → Transcoding.
 
 Longhorn stores the database and configuration at `/config` and reattaches the
 volume when Jellyfin starts on the other node. The pod uses node-local scratch
