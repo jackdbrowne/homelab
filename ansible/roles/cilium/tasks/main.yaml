@@ -1,18 +1,4 @@
 ---
-- name: Install cilium-cli
-  ansible.builtin.import_tasks:
-    file: install.yaml
-
-- name: Install Gateway API
-  run_once: true
-  kubernetes.core.k8s:
-    kubeconfig: '/etc/rancher/k3s/k3s.yaml'
-    src: "https://github.com/kubernetes-sigs/gateway-api/releases/download/{{ gateway_api_version  }}/experimental-install.yaml"
-  register: gateway_api_result
-  delay: 1
-  retries: 3
-  until: gateway_api_result is not failed
-
 - name: Install Cilium during bootstrap
   run_once: true
   kubernetes.core.k8s:

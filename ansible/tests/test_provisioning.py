@@ -33,6 +33,8 @@ cluster:
     k3s_version: v1.30.1+k3s1
     helm_version: v4.0.0
     helm_install_dir: /fake
+    cilium_cli_version: v0.20.3
+    gateway_api_version: v1.7.0
 """)
         # Keep the real play ordering, conditions, tags and failure handling.
         play = (ROOT / "provisioning.yaml").read_text()
@@ -43,6 +45,29 @@ cluster:
         self.write("tasks/monitoring_crds.yaml", "- debug: msg=BOOTSTRAP_CRDS\n")
         for role in ("cluster", "helm", "k3s_prereq", "cilium", "coredns", "sealed_secrets", "argocd"):
             self.write(f"roles/{role}/tasks/main.yaml", f"- debug: msg=RUN_{role}_{{{{inventory_hostname}}}}\n")
+        cilium = ROOT / "roles/cilium/tasks"
+        cli = (cilium / "cli_preflight.yaml").read_text()
+        self.write("roles/cilium/tasks/cli_preflight.yaml", """
+- set_fact:
+    cilium_cli_probe:
+      stdout: "cilium-cli: {{ cli_version | default(cilium_cli_version) }} compiled with go"
+""" + cli[cli.index("- name: Extract"):])
+        self.write("roles/cilium/tasks/install.yaml", "- debug: msg=RUN_CLI_{{inventory_hostname}}\n")
+        self.write("roles/cilium/tasks/gateway_bundle.yaml", "- set_fact: {gateway_resource_count: 2}\n")
+        self.write("roles/cilium/tasks/gateway_status.yaml", """
+- set_fact:
+    gateway_status:
+      stdout: "{{ resources | join(' ') }}"
+      stdout_lines: "{{ resources }}"
+  vars:
+    resources:
+      - "CustomResourceDefinition gateways.gateway.networking.k8s.io v1.7.0 experimental"
+      - "CustomResourceDefinition httproutes.gateway.networking.k8s.io {{ route_version | default('v1.7.0') }} experimental"
+""")
+        gateway = (cilium / "gateway_preflight.yaml").read_text()
+        self.write("roles/cilium/tasks/gateway_preflight.yaml", gateway)
+        self.write("roles/cilium/tasks/gateway_patch.yaml", "- debug: msg=PREVIEW_GATEWAY\n")
+        self.write("roles/cilium/tasks/gateway_apply.yaml", "- debug: msg=RUN_GATEWAY_{{inventory_hostname}}\n")
         self.write("roles/k3s_server/tasks/preflight.yaml", "- debug: msg=HEALTH\n")
         self.write("roles/k3s_server/tasks/health.yaml", """
 - assert:
@@ -97,6 +122,38 @@ cluster:
         self.assertNotIn("RUN_cluster", result)
         self.assertNotIn("BOOTSTRAP_CRDS", result)
         self.assertLess(result.index("RECOVERED_first"), result.index("RUN_helm_second"))
+
+        self.assertNotIn("RUN_CLI", result)
+        self.assertNotIn("RUN_GATEWAY", result)
+
+    def test_cli_per_server(self):
+        result = self.play("--tags", "cilium_cli", cli_version="v0.20.2")
+        self.assertEqual(result.count("RUN_CLI_"), 2)
+        self.assertNotIn("RUN_GATEWAY", result)
+        self.assertNotIn("RUN_cilium_", result)
+
+    def test_gateway_mixed_versions_once(self):
+        result = self.play("--tags", "gateway_api", route_version="v1.6.0")
+        self.assertIn("PREVIEW_GATEWAY", result)
+        self.assertEqual(result.count("RUN_GATEWAY_"), 1)
+        self.assertNotIn("RUN_CLI", result)
+        self.assertNotIn("RUN_cilium_", result)
+
+    def test_missing_gateway_resource(self):
+        result = self.play("--tags", "gateway_api", gateway_resource_count=3)
+        self.assertEqual(result.count("RUN_GATEWAY_"), 1)
+
+    def test_cli_downgrade(self):
+        self.assertIn("cilium_cli_version[1:]", self.play(cli_version="v0.21.0", fails=True))
+
+    def test_gateway_downgrade(self):
+        self.assertIn("gateway_api_version[1:]", self.play(route_version="v1.8.0", fails=True))
+
+    def test_check_mode(self):
+        result = self.play("--check", "--tags", "cilium_cli,gateway_api",
+                           cli_version="v0.20.2", route_version="v1.6.0")
+        self.assertIn("update needed = True", result)
+        self.assertNotIn("RUN_", result)
 
     def test_bootstrap(self):
         result = self.play(provision_bootstrap=True, mock_state=str(self.path / "missing"))

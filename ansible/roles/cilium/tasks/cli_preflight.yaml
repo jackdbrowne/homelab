@@ -1,0 +1,20 @@
+---
+- name: Read Cilium CLI version without querying the agent
+  ansible.builtin.command: /usr/local/bin/cilium version --client
+  register: cilium_cli_probe
+  changed_when: false
+  check_mode: false
+
+- name: Extract the CLI version separately from the Cilium image versions
+  ansible.builtin.set_fact:
+    cilium_cli_current: "{{ cilium_cli_probe.stdout | regex_findall('(?m)^cilium-cli: (v[0-9.]+) ') | first | default('') }}"
+
+- name: Reject unknown CLI versions and downgrades
+  ansible.builtin.assert:
+    that:
+      - cilium_cli_current is match(pattern)
+      - cilium_cli_version is match(pattern)
+      - cilium_cli_version[1:] is version(cilium_cli_current[1:], '>=', version_type='semver')
+    success_msg: "Cilium CLI {{ cilium_cli_current }} → {{ cilium_cli_version }}"
+  vars:
+    pattern: '^v[0-9]+\.[0-9]+\.[0-9]+$'
