@@ -7,6 +7,30 @@ entries:
       identifiers:
         name: Shared verified email scope
       required: true
+  # Keep membership in Authentik. Reapplying the blueprint must preserve it.
+  - model: authentik_core.group
+    state: created
+    identifiers:
+      name: wiki-admins
+  - model: authentik_core.group
+    state: created
+    identifiers:
+      name: wiki-editors
+  - model: authentik_providers_oauth2.scopemapping
+    id: wiki-groups
+    identifiers:
+      name: Wiki.js groups
+    attrs:
+      scope_name: wiki_groups
+      description: Wiki.js group membership
+      expression: |
+        groups = ["Users"]
+        memberships = request.user.all_groups()
+        if memberships.filter(name="wiki-admins").exists():
+            groups.append("Administrators")
+        if memberships.filter(name="wiki-editors").exists():
+            groups.append("Editors")
+        return {"wiki_groups": groups}
   - model: authentik_providers_oauth2.oauth2provider
     id: wiki-provider
     identifiers:
@@ -27,6 +51,7 @@ entries:
           url: '^https://wiki\.brwn\.network/_api/auth/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/callback$'
           redirect_uri_type: authorization
       property_mappings:
+        - !KeyOf wiki-groups
         - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-openid]]
         - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-profile]]
         - !Find [authentik_providers_oauth2.scopemapping, [name, Verified email address]]
