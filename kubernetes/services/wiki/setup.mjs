@@ -36,6 +36,28 @@ try {
     includeWiki: true
   })
 
+  // Wiki.js only maps groups that already exist. The Users group supplies read access.
+  const groups = await api('/groups')
+  const editors = groups.find(group => group.name.toLowerCase() === 'editors')
+  if (editors?.isElevated || editors?.isSystem) throw new Error('Unexpected privileged Editors group')
+  const editorGroup = editors ?? await api('/groups', 'POST', { name: 'Editors' })
+  const groupPath = `/groups/${editorGroup.id}`
+  const { rules } = await api(groupPath)
+  const editRule = {
+    id: 'wiki-editors',
+    name: 'Edit wiki content',
+    roles: ['write:pages', 'write:assets', 'write:tags'],
+    match: 'START',
+    mode: 'ALLOW',
+    path: '',
+    sites: [site.id],
+    locales: [],
+    tags: []
+  }
+  await api(groupPath, 'PUT', {
+    rules: [...rules.filter(rule => rule.id !== editRule.id), editRule]
+  })
+
   const path = '/authentication/strategies'
   const existing = (await api(path)).find(s => s.module === 'oidc' && s.displayName === 'Authentik')
   const strategy = {
@@ -48,7 +70,11 @@ try {
       clientId: 'wiki',
       clientSecret: process.env.CLIENT_SECRET,
       useDiscovery: true,
-      requireVerifiedEmail: true
+      requireVerifiedEmail: true,
+      scopes: 'openid profile email wiki_groups',
+      mapGroups: true,
+      groupsClaim: 'wiki_groups',
+      unassignMissingGroups: true
     }
   }
   // Reuse the callback UUID on retries and credential rotations.

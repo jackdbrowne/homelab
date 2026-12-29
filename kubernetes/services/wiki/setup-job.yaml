@@ -1,7 +1,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: wiki-setup
+  name: wiki-setup-v2
   annotations:
     argocd.argoproj.io/sync-wave: "1"
 spec:

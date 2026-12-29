@@ -2,19 +2,35 @@
 
 The [official Wiki.js chart](https://github.com/requarks/wiki/tree/3.13.0/dev/chart)
 serves https://wiki.brwn.network through the internal Traefik Gateway. Argo CD
-waits for CloudNativePG, Wiki.js and the one-time `wiki-setup` Job before
+waits for CloudNativePG, Wiki.js and the one-time `wiki-setup-v2` Job before
 creating the route. The Job uses the Wiki.js 3 API to configure proxy trust,
 OIDC and metrics. Wiki.js persists these settings in PostgreSQL.
 
 ## Sign-in and recovery
 
-Check that the Authentik worker applied the Wiki.js SSO blueprint. Sign in
-with Authentik in a private window. On first login Wiki.js creates a regular
-Users account. An Authentik administrator must independently verify the
-address and set the user's `email_verified_address` attribute to the exact
-current email. Clear and reverify it on any address change. There is no
-additional Authentik group restriction. Grant editing or administration
-permissions separately in Wiki.js.
+Check that the Authentik worker applied the Wiki.js SSO blueprint and
+`wiki-setup-v2` completed. Sign out of Wiki.js and sign in through Authentik
+again. On an empty wiki, an administrator can create the home page. Readers
+see a 403 until it exists.
+
+An Authentik administrator must independently verify the address and set the
+user's `email_verified_address` attribute to the exact current email. Clear
+and reverify it on any address change.
+
+Manage membership in Authentik. The blueprint creates missing groups and
+preserves existing members. The Wiki.js provider requests a dedicated
+`wiki_groups` scope so unrelated Authentik group names cannot grant access.
+
+| Authentik membership | Wiki.js group | Access |
+| --- | --- | --- |
+| All verified sign-ins | Users | Default reader and comment permissions |
+| `wiki-editors` | Editors | Create and edit pages, upload assets and assign tags on this site |
+| `wiki-admins` | Administrators | Full Wiki.js administration |
+
+Wiki.js syncs groups at each OIDC login, including removals. Manual group
+assignments for OIDC accounts can be lost at login. For urgent revocation,
+also end existing Wiki.js sessions. When rebuilding Authentik, restore
+memberships or add a verified administrator to `wiki-admins` again.
 
 Use local login as `admin@wiki.brwn.network` for recovery. Store the initial
 password from `wiki-credentials` (key `password`) securely. Changing that
@@ -27,8 +43,8 @@ new value for each namespace and Secret name. Verify the worker reloaded the
 blueprint, then recreate the completed Job through Argo CD. It updates the
 existing Authentik strategy by name and retains its generated callback UUID.
 Changes to the setup ConfigMap alone do not rerun the Job. When upgrading
-the chart, check the API against the new version and recreate the immutable
-Job if changing its pod template.
+the chart, check the API against the new version. To rerun setup through
+GitOps, bump the Job name and the matching NetworkPolicy selector together.
 
 ## Monitoring and backups
 
