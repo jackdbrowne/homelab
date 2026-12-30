@@ -1,3 +1,10 @@
+# Stop the existing pod before starting a replacement for the RWO PVC.
+deploymentStrategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxSurge: 0
+    maxUnavailable: 1
+
 resources:
   requests:
     cpu: 50m
