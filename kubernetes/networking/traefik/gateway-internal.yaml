@@ -6,6 +6,7 @@ metadata:
     app: traefik-gateway-internal
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt
+    external-dns.kubernetes.io/target: traefik-gateway.internal.brwn.network
 spec:
   gatewayClassName: traefik
   listeners:
