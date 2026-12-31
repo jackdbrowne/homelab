@@ -4,9 +4,25 @@
   become: true
   any_errors_fatal: true
   tasks:
+    - name: Reject unsupported tags and empty upgrade selections
+      ansible.builtin.assert:
+        that:
+          - ansible_run_tags | difference(supported + ['all', 'tagged']) | length == 0
+          - ansible_skip_tags | difference(supported) | length == 0
+          - selected | intersect(supported) | difference(ansible_skip_tags) | length > 0
+        fail_msg: >-
+          Select helm, k3s, cilium_cli or gateway_api. The k3s tag includes kube-vip.
+          Controller charts are bootstrap-only and managed by Argo CD afterwards.
+      vars:
+        supported: [helm, k3s, cilium_cli, gateway_api]
+        selected: "{{ supported if ansible_run_tags | intersect(['all', 'tagged']) else ansible_run_tags }}"
+      run_once: true
+      tags: always
+
     - name: Determine the scope of this run
       ansible.builtin.set_fact:
         provision_initial_install: "{{ provision_bootstrap | default(false) | bool }}"
+        provision_resuming: "{{ provision_resume | default(false) | bool }}"
         # A host limit must not implicitly apply cluster-wide changes.
         provision_gateway: >-
           {{ provision_bootstrap | default(false) | bool or ansible_limit is not defined or
@@ -20,6 +36,8 @@
     - name: Require a consistent mode on the selected servers
       ansible.builtin.assert:
         that:
+          - not provision_resuming or provision_initial_install
+          - ansible_play_hosts_all | map('extract', hostvars, 'provision_resuming') | unique | length == 1
           - ansible_version.full is version('2.15', '>=')
           - ansible_play_hosts_all | map('extract', hostvars, 'provision_initial_install') | unique | length == 1
       run_once: true
@@ -60,9 +78,15 @@
       register: provision_state
       tags: k3s
 
-    - name: Refuse partial installations and accidental bootstrap of existing servers
+    - name: Check bootstrap eligibility and recovery state on all servers
+      ansible.builtin.import_tasks: tasks/bootstrap_state.yaml
+      when: provision_initial_install
+      tags: always
+
+    - name: Require an existing installation on each selected K3s server
+      when: not provision_initial_install
       ansible.builtin.assert:
-        that: provision_state.results | map(attribute='stat.exists') | unique | list == [not provision_initial_install]
+        that: provision_state.results | map(attribute='stat.exists') | unique | list == [true]
         fail_msg: Inspect missing or existing K3s state. Use provision_bootstrap=true only on fresh hosts.
       tags: k3s
 
@@ -127,10 +151,30 @@
         that: provision_validated | default(false)
       tags: [cluster, helm, k3s, cilium_cli]
 
-  roles:
-    - role: cluster
-      when: provision_initial_install
+    - name: Recover the join token from the completed first server
+      ansible.builtin.import_role:
+        name: k3s_server
+        tasks_from: bootstrap_token
+      when: provision_initial_install and bootstrap_stage == 'started'
+      tags: k3s
+
+    - name: Leave completed servers alone on resume
+      ansible.builtin.meta: end_host
+      when: provision_initial_install and bootstrap_stage == 'started'
+      tags: always
+
+    - name: Prepare only untouched bootstrap hosts
+      when: provision_initial_install and bootstrap_stage == 'fresh'
       tags: cluster
+      block:
+        - ansible.builtin.import_role:
+            name: cluster
+        - ansible.builtin.meta: flush_handlers
+        - ansible.builtin.import_tasks: tasks/bootstrap_checkpoint.yaml
+          vars:
+            completed_stage: prepared
+
+  roles:
     - role: helm
       tags: helm
     - role: k3s_prereq
@@ -147,6 +191,13 @@
         - provision_initial_install or cilium_cli_current != cilium_cli_version
       tags: cilium_cli
   post_tasks:
+    - name: Checkpoint this server after startup and tool installation
+      ansible.builtin.import_tasks: tasks/bootstrap_checkpoint.yaml
+      vars:
+        completed_stage: started
+      when: provision_initial_install
+      tags: always
+
     - name: Require recovery before moving to the next server
       ansible.builtin.import_role:
         name: k3s_server
@@ -199,3 +250,8 @@
     - coredns
     - sealed_secrets
     - argocd
+  post_tasks:
+    - name: Retire checkpoints after handoff to Argo CD
+      ansible.builtin.file:
+        path: "/var/lib/homelab-bootstrap"
+        state: absent

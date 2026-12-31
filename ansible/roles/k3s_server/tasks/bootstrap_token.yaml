@@ -1,0 +1,17 @@
+---
+- name: Read the join token from the first server
+  when:
+    - provision_initial_install
+    - inventory_hostname == groups['server'][0]
+    - k3s_token is not defined
+    - groups['server'] | length > 1
+  no_log: true
+  block:
+    - name: Read node-token
+      ansible.builtin.slurp:
+        src: /var/lib/rancher/k3s/server/token
+      register: k3s_server_node_token
+
+    - name: Store token for later servers
+      ansible.builtin.set_fact:
+        random_token: "{{ k3s_server_node_token.content | b64decode | trim }}"

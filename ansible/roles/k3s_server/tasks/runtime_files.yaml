@@ -1,0 +1,23 @@
+---
+- name: Create K3s service file
+  register: k3s_service
+  ansible.builtin.template:
+    src: k3s.service.j2
+    dest: "/etc/systemd/system/k3s.service"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Write K3s server configuration
+  ansible.builtin.copy:
+    content: "{{ k3s_server_config | to_nice_yaml }}"
+    dest: /etc/rancher/k3s/config.yaml
+    mode: "0640"
+  register: k3s_server_config_result
+  no_log: true
+  diff: false
+
+- name: Render registry and kubelet configuration
+  ansible.builtin.import_role:
+    name: k3s_prereq
+    tasks_from: runtime_files

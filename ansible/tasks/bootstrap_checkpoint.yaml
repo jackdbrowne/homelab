@@ -1,0 +1,8 @@
+---
+- name: "Record completed bootstrap stage {{ completed_stage }}"
+  ansible.builtin.copy:
+    content: "{{ {'id': bootstrap_id, 'stage': completed_stage} | to_json }}"
+    dest: "/var/lib/homelab-bootstrap"
+    owner: root
+    group: root
+    mode: "0600"

@@ -1,0 +1,21 @@
+---
+- name: Read the current static pod definition
+  ansible.builtin.slurp:
+    src: /var/lib/rancher/k3s/agent/pod-manifests/kube-vip.yaml
+  register: vip_manifest
+  no_log: true
+
+- name: Compare pod definitions independently of file permissions and YAML formatting
+  ansible.builtin.set_fact:
+    vip_replacing: "{{ (vip_manifest.content | b64decode | from_yaml) != desired_pod }}"
+  vars:
+    desired_pod: "{{ lookup('template', 'kube-vip.pod.yaml.j2') | from_yaml }}"
+
+- name: Capture the mirror pod identity before a replacement
+  ansible.builtin.command: >-
+    k3s kubectl --request-timeout=10s -n kube-system get pod kube-vip-{{ inventory_hostname }}
+    -o=jsonpath='{.metadata.uid}'
+  register: vip_previous
+  changed_when: false
+  failed_when: vip_previous.rc != 0 or not vip_previous.stdout
+  when: vip_replacing and not ansible_check_mode

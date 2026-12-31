@@ -83,20 +83,20 @@ ansible-playbook provisioning.yaml --check
 ansible-playbook provisioning.yaml
 ```
 
-The default run reconciles Helm, the Cilium CLI, the experimental Gateway API bundle, K3s (binary, systemd unit, server config, registries and kubelet settings) and the kube-vip static pod on participating servers. Use `--tags helm`, `--tags k3s`, `--tags cilium_cli` or `--tags gateway_api` to narrow both commands. The K3s tag includes kube-vip. Use the normal inventory and narrow the target servers with `--limit`. For example, to preview a K3s upgrade on the second server alone, run the following from `ansible/`.
+The default run reconciles Helm, the Cilium CLI, the experimental Gateway API bundle, K3s (binary, systemd unit, server config, registries and kubelet settings) and the kube-vip static pod on participating servers. Use `--tags helm`, `--tags k3s`, `--tags cilium_cli` or `--tags gateway_api` to narrow both commands. The K3s tag includes kube-vip. Unsupported selections such as `--tags kube_vip` or `--tags charts` fail preflight. Use the normal inventory and narrow the target servers with `--limit`. For example, to preview a K3s upgrade on the second server alone, run the following from `ansible/`.
 
 ```sh
 ansible-playbook provisioning.yaml --check --limit pve-k3s-02 --tags k3s
 ```
 
-Existing servers use their local server token unless an explicit token is configured. The first server does not have to be selected. Plan compatible version steps across the whole cluster and finish the rollout on the remaining servers. Agent nodes can be present but this playbook only upgrades servers.
+Existing servers use their local server token unless an explicit token is configured. The first server does not have to be selected. Before any writes, each K3s target must be within one minor of every running control plane, including excluded servers. The check uses the kubelet version bundled with K3s. Finish each minor rollout before starting the next. Agent nodes can be present but this playbook only upgrades servers.
 
 **Gateway API changes affect the entire cluster.** A limited run skips Gateway API unless you explicitly include `--tags gateway_api`. In that case the first selected server performs the cluster-wide operation once.
 
 - Preflight checks cluster health through a selected server, including readiness of inventory nodes outside the limit. Version checks follow the selected tags. Only K3s runs check server state, data mounts, hostname and VIP configuration. Unknown versions, downgrades and skipped K3s minor versions stop the run. A Helm major upgrade requires `-e provision_allow_helm_major=true` when applying after review. Check mode can preview the upgrade without approval.
 - Check mode compares managed files and reports versions and planned K3s service state. It fetches the Gateway API manifest when selected and skips binary downloads and service changes. Review the version messages even when the recap shows zero changed files.
-- Provisioning completes one server at a time. K3s restarts when its inputs change or its running version differs. The playbook checks API readiness, node Ready and EtcdIsVoter conditions, kube-vip pods, Cilium, CoreDNS and Longhorn volumes before proceeding. These checks do not verify application traffic, backups or etcd quorum independently.
-- On failure, inspect the affected server before retrying. There is no automatic rollback. If a run stopped between writing configuration and restarting K3s, verify that the running process loaded those files.
+- Provisioning completes one server at a time. For a changed kube-vip pod definition, Ansible waits for a new mirror pod UID, the pinned image, readiness and cluster health before restarting K3s. K3s restarts when its inputs change or its running version differs. The playbook checks API readiness, node Ready and EtcdIsVoter conditions, kube-vip pods, Cilium, CoreDNS and Longhorn volumes before proceeding. These checks do not verify application traffic, backups or etcd quorum independently.
+- On failure, inspect the affected server before retrying. There is no automatic rollback. Ansible records restart intent in `/etc/rancher/k3s/.restart-pending` before changing managed configuration. If interrupted, the next K3s run reloads systemd and restarts the service even if the files now match. A failure during verification may cause a second restart.
 
 Reruns leave host preparation, disk formatting, OS updates, reboots, Netplan, kubeconfigs and controller bootstrap alone. Argo CD reconciles the components it owns.
 
@@ -120,7 +120,20 @@ ansible-playbook bootstrap.yaml
 ansible-playbook provisioning.yaml -e provision_bootstrap=true
 ```
 
-The bootstrap flag requires all servers to lack K3s state. In this mode `--check` stops after inventory and installation-state checks. Partial installations, replacing nodes and cluster recovery require separate investigation. Never remove state just to pass this guard.
+A fresh bootstrap requires all servers to lack K3s state and previous bootstrap checkpoints. Check mode stops after preflight.
+
+#### Resume an interrupted bootstrap
+
+Inspect the failure and each server before retrying. Use the same Git commit, unchanged configuration and complete ordered inventory without tag filters. The first server must have a checkpoint. Preview the stages before applying.
+
+```sh
+ansible-playbook provisioning.yaml --check -e provision_bootstrap=true -e provision_resume=true
+ansible-playbook provisioning.yaml -e provision_bootstrap=true -e provision_resume=true
+```
+
+Each server records its progress in `/var/lib/homelab-bootstrap`. A `prepared` server skips host preparation and retries installation. A `started` server must pass a local API check and skips server provisioning. Hosts without a checkpoint or K3s state still run full preparation, including any configured disk formatting and reboots. If preparation itself failed, inspect the partial host changes before retrying.
+
+Once all servers have started, the playbook reapplies Gateway API and controller bootstrap, then removes checkpoints after handoff. If the root Argo CD Application already exists, investigate reconciliation there. Do not remove state to bypass these checks or use resume for node replacement or disaster recovery.
 
 `reset.yaml` is not a documented recovery procedure: it references a `k3s` role and `reset` task that are absent from this repository. Do not rely on it without first resolving that dependency and understanding its effects.
 

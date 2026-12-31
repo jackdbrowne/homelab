@@ -28,3 +28,6 @@
   loop:
     - "{{ provision_k3s_installed.stdout_lines[0].split()[2] }}"
     - "{{ provision_k3s_running.stdout }}"
+
+- name: Check the proposed rollout against excluded and selected servers
+  ansible.builtin.import_tasks: skew.yaml

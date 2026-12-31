@@ -41,7 +41,21 @@ cluster:
         play = play.replace("become: true", "become: false").replace("ansible_facts.", "mock_facts.")
         play = play.replace("  hosts: server", "  hosts: server\n  gather_facts: false", 1)
         play = play.replace('path: "{{ item }}"', 'path: "{{ mock_state | default(playbook_dir) }}"')
+        play = play.replace("/var/lib/homelab-bootstrap", "{{ playbook_dir }}/{{ inventory_hostname }}.stage")
         self.write("provisioning.yaml", play)
+        for name in ("bootstrap_state", "bootstrap_checkpoint"):
+            content = (ROOT / f"tasks/{name}.yaml").read_text()
+            content = content.replace("/var/lib/homelab-bootstrap", "{{ playbook_dir }}/{{ inventory_hostname }}.stage")
+            content = content.replace("    owner: root\n    group: root\n", "")
+            content = content.replace("checkpoint.stat.uid == 0", "checkpoint.stat.uid == " + str(os.getuid()))
+            content = content.replace("k3s kubectl", "/usr/bin/true")
+            content = content.replace("{{ lookup('pipe', 'git -C ' ~ (playbook_dir | quote) ~ ' rev-parse HEAD') }}", "fixture")
+            self.write(f"tasks/{name}.yaml", content)
+        self.write("roles/k3s_server/tasks/bootstrap_token.yaml", """
+- set_fact:
+    random_token: bootstrap-fixture
+  when: inventory_hostname == groups['server'][0]
+""")
         self.write("tasks/monitoring_crds.yaml", "- debug: msg=BOOTSTRAP_CRDS\n")
         for role in ("cluster", "helm", "k3s_prereq", "cilium", "coredns", "sealed_secrets", "argocd"):
             self.write(f"roles/{role}/tasks/main.yaml", f"- debug: msg=RUN_{role}_{{{{inventory_hostname}}}}\n")
@@ -92,8 +106,16 @@ cluster:
     provision_k3s_running:
       stdout: "{{ running | default(k3s_version) }}"
 """ + checks[validation:])
+        skew = (ROOT / "roles/k3s_prereq/tasks/skew.yaml").read_text()
+        self.write("roles/k3s_prereq/tasks/skew.yaml", """
+- set_fact:
+    k3s_control_planes:
+      stdout_lines:
+        - "first {{ peer_version | default(k3s_version) }}"
+        - "second {{ running | default(k3s_version) }}"
+""" + skew[skew.index("- name: Require every"):])
         server = (ROOT / "roles/k3s_server/tasks/main.yaml").read_text()
-        join = server[server.index("- name: Use the bootstrap token"):server.index("- name: Write K3s")]
+        join = server[server.index("- name: Use the bootstrap token"):server.index("- name: Check for an interrupted")]
         self.write("roles/k3s_server/tasks/main.yaml", """
 - set_fact:
     random_token: bootstrap-fixture
@@ -108,6 +130,9 @@ cluster:
     success_msg: JOIN_SOURCE_OK
   when: inventory_hostname != groups['server'][0] and k3s_token is not defined
 - set_fact:
+    k3s_pending:
+      stat:
+        exists: "{{ interrupted | default(false) }}"
     k3s_service: {changed: false}
     k3s_server_config_result: {changed: false}
     k3s_registries: {changed: false}
@@ -133,6 +158,98 @@ cluster:
         if fails and not variables.get("fail_health"):
             self.assertNotIn("RUN_", result.stdout)
         return result.stdout
+
+    def test_reject_unavailable_tags(self):
+        for tag in ("kube_vip", "charts", "helm,typo"):
+            with self.subTest(tag=tag):
+                self.assertIn("Select helm", self.play("--tags", tag, fails=True))
+
+    def test_reject_skew_with_excluded_peer(self):
+        result = self.play("--limit", "second", "--tags", "k3s", peer_version="v1.28.0+k3s1",
+                           running="v1.29.0+k3s1", fails=True)
+        self.assertIn("Finish the previous minor rollout", result)
+
+    def test_vip_config_replacement_requires_new_ready_pod(self):
+        self.write("provisioning.yaml", """
+- hosts: first
+  gather_facts: false
+  roles: [k3s_server]
+""")
+        self.write("roles/k3s_server/tasks/main.yaml", """
+- import_tasks: vip_rollout.yaml
+- import_tasks: vip_ready.yaml
+  when: vip_replacing
+""")
+        pod = "spec: {containers: [{image: vip, args: [old]}]}\n"
+        self.write("vip.yaml", pod)
+        self.write("roles/k3s_server/templates/kube-vip.pod.yaml.j2", pod.replace("old", "new"))
+        for task, response in (("vip_rollout", "old"), ("vip_ready", "{{ observation }}")):
+            path = f"roles/k3s_server/tasks/{task}.yaml"
+            content = (ROOT / path).read_text()
+            content = content.replace("/var/lib/rancher/k3s/agent/pod-manifests", "{{ playbook_dir }}")
+            content = content.replace("src: {{ playbook_dir }}/kube-vip.yaml", 'src: "{{ playbook_dir }}/vip.yaml"')
+            start = content.index("  ansible.builtin.command:")
+            end = content.index("  register:", start)
+            content = content[:start] + f'  ansible.builtin.command: "/bin/echo {response}"\n' + content[end:]
+            self.write(path, content.replace("retries: 36", "retries: 1", 1).replace("delay: 5", "delay: 0"))
+        for observation in ("old vip true", "new vip false", "new wrong true"):
+            with self.subTest(observation=observation):
+                output = self.play(observation=observation, fails=True)
+                self.assertIn("Require a new Ready mirror pod", output)
+                self.assertNotIn("HEALTH_first_second", output)
+        self.assertIn("HEALTH_first_second", self.play(observation="new vip true"))
+
+    def test_pending_restart(self):
+        result = self.play("--limit", "second", "--tags", "k3s", interrupted=True)
+        self.assertIn("service state → restarted", result)
+
+    def checkpoint(self, host, stage, stale=False):
+        import hashlib
+        identity = json.dumps(["fixture", ["first", "second"], host, host])
+        digest = hashlib.sha256(identity.encode()).hexdigest()
+        path = self.path / f"{host}.stage"
+        path.write_text(json.dumps({"id": "stale" if stale else digest, "stage": stage}))
+        path.chmod(0o600)
+
+    def test_resume_requires_checkpoint(self):
+        result = self.play(provision_resume=True, provision_bootstrap=True,
+                           mock_state=str(self.path / "missing"), fails=True)
+        self.assertIn("No bootstrap checkpoint", result)
+
+    def test_resume_rejects_stale_checkpoint(self):
+        self.checkpoint("first", "prepared", stale=True)
+        self.checkpoint("second", "prepared")
+        result = self.play(provision_bootstrap=True, provision_resume=True, fails=True)
+        self.assertIn("Resume only the same checkout", result)
+
+    def test_resume_after_download_interruption(self):
+        self.checkpoint("first", "started")
+        self.checkpoint("second", "prepared")
+        result = self.play(provision_bootstrap=True, provision_resume=True)
+        self.assertNotIn("RUN_cluster", result)
+        self.assertNotIn("RUN_helm_first", result)
+        self.assertIn("JOIN_SOURCE_OK", result)
+        self.assertIn("RUN_helm_second", result)
+        self.assertIn("BOOTSTRAP_CRDS", result)
+        self.assertFalse(list(self.path.glob("*.stage")))
+
+    def test_resume_rejects_argocd_handoff(self):
+        for host in ("first", "second"):
+            self.checkpoint(host, "started")
+        path = self.path / "tasks/bootstrap_state.yaml"
+        path.write_text(path.read_text().replace("/usr/bin/true", "/bin/echo"))
+        result = self.play(provision_bootstrap=True, provision_resume=True, fails=True)
+        self.assertIn("Refuse to replay bootstrap", result)
+        self.assertNotIn("BOOTSTRAP_CRDS", result)
+
+    def test_resume_charts_only(self):
+        for host in ("first", "second"):
+            self.checkpoint(host, "started")
+        result = self.play(provision_bootstrap=True, provision_resume=True)
+        self.assertNotIn("RUN_cluster", result)
+        self.assertNotIn("RUN_helm", result)
+        self.assertIn("BOOTSTRAP_CRDS", result)
+        self.assertIn("RUN_GATEWAY_first", result)
 
     def test_noop_rerun(self):
         result = self.play()

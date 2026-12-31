@@ -27,30 +27,12 @@
     mode: "0755"
     state: directory
 
-- name: Create registries file
-  register: k3s_registries
-  ansible.builtin.template:
-    src: registries.j2
-    dest: "/etc/rancher/k3s/registries.yaml"
-    owner: root
-    group: root
-    mode: "0644"
-
 - name: Make kubelet config directory
   when: provision_initial_install
   ansible.builtin.file:
     path: "/var/lib/rancher/k3s/agent/etc/kubelet.conf.d"
     mode: "0755"
     state: directory
-
-- name: Create kubelet config
-  register: k3s_kubelet
-  ansible.builtin.template:
-    src: config_kubelet.j2
-    dest: '/var/lib/rancher/k3s/agent/etc/kubelet.conf.d/10-k3s-overrides.conf'
-    owner: root
-    group: root
-    mode: '644'
 
 - name: Sysctl configuration
   when: provision_initial_install

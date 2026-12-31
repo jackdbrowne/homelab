@@ -1,13 +1,4 @@
 ---
-- name: Create K3s service file
-  register: k3s_service
-  ansible.builtin.template:
-    src: k3s.service.j2
-    dest: "/etc/systemd/system/k3s.service"
-    owner: root
-    group: root
-    mode: "0644"
-
 - name: Construct K3s server config
   no_log: true
   block:
@@ -92,6 +83,10 @@
               delay: 2
               changed_when: false
 
+    - name: Inspect kube-vip before updating a running cluster
+      ansible.builtin.import_tasks: vip_rollout.yaml
+      when: not provision_initial_install
+
     - name: Create kube-vip static pod manifest
       ansible.builtin.template:
         src: kube-vip.pod.yaml.j2
@@ -99,6 +94,10 @@
         owner: root
         group: root
         mode: "0644"
+
+    - name: Wait for kube-vip before continuing with K3s
+      ansible.builtin.import_tasks: vip_ready.yaml
+      when: not provision_initial_install and not ansible_check_mode and vip_replacing
 
 - name: Remove the kube-vip static pod from non-participating servers
   when: provision_initial_install and not (k3s_server_vip_enabled | bool)
@@ -116,23 +115,34 @@
          else k3s_local_token.content | b64decode | trim }}
   no_log: true
 
-- name: Write K3s server configuration
-  ansible.builtin.copy:
-    content: "{{ k3s_server_config | to_nice_yaml }}"
-    dest: /etc/rancher/k3s/config.yaml
-    mode: "0640"
-  register: k3s_server_config_result
-  no_log: true
-  diff: false
+- name: Check for an interrupted K3s configuration update
+  ansible.builtin.stat:
+    path: /etc/rancher/k3s/.restart-pending
+  register: k3s_pending
+
+- name: Preview managed files before writing any of them
+  ansible.builtin.import_tasks: runtime_files.yaml
+  check_mode: true
 
 - name: Determine whether K3s needs a restart
   ansible.builtin.import_tasks: service_state.yaml
+
+- name: Record restart intent before replacing configuration
+  ansible.builtin.copy:
+    dest: /etc/rancher/k3s/.restart-pending
+    content: "K3s configuration update in progress\n"
+    mode: "0600"
+  when: not ansible_check_mode and k3s_server_service_state == 'restarted'
+
+- name: Write managed files after recording restart intent
+  ansible.builtin.import_tasks: runtime_files.yaml
+  when: not ansible_check_mode
 
 - name: Enable K3s and restart only for changed inputs
   ansible.builtin.systemd_service:
     name: k3s
     enabled: true
-    daemon_reload: "{{ k3s_service.changed }}"
+    daemon_reload: "{{ k3s_service.changed or k3s_pending.stat.exists or provision_resuming }}"
     state: "{{ k3s_server_service_state }}"
   when: not ansible_check_mode
 
@@ -168,22 +178,13 @@
   delay: 5
   changed_when: false
 
-- name: Read the join token from the first server
-  when:
-    - provision_initial_install
-    - inventory_hostname == groups['server'][0]
-    - k3s_token is not defined
-    - groups['server'] | length > 1
-  no_log: true
-  block:
-    - name: Read node-token
-      ansible.builtin.slurp:
-        src: /var/lib/rancher/k3s/server/token
-      register: k3s_server_node_token
+- name: Clear the pending restart only after verifying the running server
+  ansible.builtin.file:
+    path: /etc/rancher/k3s/.restart-pending
+    state: absent
+  when: not ansible_check_mode and k3s_server_service_state == 'restarted'
 
-    - name: Store token for later servers
-      ansible.builtin.set_fact:
-        random_token: "{{ k3s_server_node_token.content | b64decode | trim }}"
+- ansible.builtin.import_tasks: bootstrap_token.yaml
 
 - name: Copy kubeconfig to client during initial installation
   ansible.builtin.include_tasks: kubeconfig.yaml
