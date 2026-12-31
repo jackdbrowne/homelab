@@ -43,26 +43,29 @@ continues to watch only the public Gateway.
        awk '$4 == "SOA" {print $1, $4, $7}'
    done
    ```
-5. Confirm the current internal address with
-   `kubectl -n traefik get service traefik`. For a staged cutover, seed these
-   two records together on the primary using the verified IP and a short TTL.
-   The TXT value allows ExternalDNS to adopt the A record. Stop on any ownership
-   conflict. Leave all existing route records in place.
-   ```text
-   traefik-gateway.internal.brwn.network.   60 IN A   192.168.30.201
-   a-traefik-gateway.internal.brwn.network. 60 IN TXT "heritage=external-dns,external-dns/owner=my-cluster,external-dns/resource=service/traefik/traefik"
-   ```
-6. Add a temporary CNAME at an unused name like `dns-canary.brwn.network`
-   in the parent targeting `traefik-gateway.internal.brwn.network.`. Run
-   the checks below on both resolvers. Remove the temporary alias after the
-   test. Stop before merging if either resolver returns public records.
+5. Record the internal LoadBalancer IP from
+   `kubectl -n traefik get service traefik`. Leave the shared A and ownership
+   TXT for ExternalDNS to create. Keep all existing route records in place
+   and pause new routes until both resolvers serve the target.
 
 ## After merging
 
 Wait for both Argo CD applications to sync. Check the Service address,
 Gateway annotation and `kubectl -n external-dns logs deploy/external-dns-technitium`.
-Verify the shared A and its TXT owner on both servers before changing any route.
-Existing aliases may see CNAME conflicts while their old A records exist.
+Verify the records created by ExternalDNS on **both** servers.
+
+```sh
+for resolver in 192.168.10.11 192.168.10.12; do
+  dig @"$resolver" traefik-gateway.internal.brwn.network A +short
+  dig @"$resolver" a-traefik-gateway.internal.brwn.network TXT +short
+done
+```
+
+Require the current internal LoadBalancer IP and the exact TXT value
+`heritage=external-dns,external-dns/owner=my-cluster,external-dns/resource=service/traefik/traefik`.
+Run the AAAA and HTTPS checks below for the shared target. Stop on any
+mismatch or public answer. Only then migrate Wiki.js as the first test.
+Existing routes may see CNAME conflicts while their old A records exist.
 
 Keep [upsert-only](https://github.com/kubernetes-sigs/external-dns/blob/v0.24.0/plan/policy.go).
 It leaves old A records in place. Switching to sync risks unrelated deletions
