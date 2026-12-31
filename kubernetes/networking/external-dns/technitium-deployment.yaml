@@ -23,9 +23,9 @@ spec:
         - name: external-dns
           image: registry.k8s.io/external-dns/external-dns:v0.24.0
           args:
-            - --source=gateway-httproute
             - --source=service
             - --service-type-filter=LoadBalancer
+            - --source=gateway-httproute
             - --gateway-name=traefik-gateway-internal
             - --gateway-namespace=traefik
             - --domain-filter=brwn.network
