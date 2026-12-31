@@ -1,5 +1,5 @@
 ---
-- name: Pre checks
+- name: Check the whole inventory before changing any server
   hosts: all
   pre_tasks:
     - name: Verify Ansible is version 2.15 or above. (If this fails you may need to update Ansible)
@@ -57,7 +57,7 @@
     - k3s_server
   tags: k3s
 
-- name: Charts Provisioning
+- name: Bootstrap controllers before handing reconciliation to Argo CD
   hosts: server
   become: true
   gather_facts: true

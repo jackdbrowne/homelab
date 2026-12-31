@@ -108,11 +108,11 @@
   when: inventory_hostname == groups['server'][0]
   block:
 
-    - name: Convert server config to YAML and write to file
+    - name: Write K3s server configuration
       when: not ansible_check_mode
       ansible.builtin.copy:
         content: "{{ k3s_server_config | to_nice_yaml }}"
-        dest: "/etc/rancher/k3s/config.yaml"
+        dest: /etc/rancher/k3s/config.yaml
         mode: "0640"
       register: k3s_server_config_result
 
@@ -138,7 +138,7 @@
     - name: Copy kubeconfig to client
       ansible.builtin.include_tasks: kubeconfig.yaml
 
-    - name: Get the token if randomly generated
+    - name: Read the join token from the first server
       when:
         - not ansible_check_mode
         - token is not defined
@@ -147,12 +147,12 @@
           ansible.builtin.wait_for:
             path: /var/lib/rancher/k3s/server/token
 
-        - name: Read node-token from first server
+        - name: Read node-token
           ansible.builtin.slurp:
             src: /var/lib/rancher/k3s/server/token
           register: k3s_server_node_token
 
-        - name: Store random token for later servers
+        - name: Store token for later servers
           # noqa var-naming[no-role-prefix]
           ansible.builtin.set_fact:
             random_token: "{{ k3s_server_node_token.content | b64decode | regex_replace('\n', '') }}"
@@ -167,17 +167,17 @@
     - (groups['server'] | length) > 1
     - inventory_hostname != groups['server'][0]
   block:
-    - name: Get token from first server if needed
+    - name: Use the first server's token on joining servers
       when: token is not defined and hostvars[groups['server'][0]].random_token is defined
       # noqa var-naming[no-role-prefix]
       ansible.builtin.set_fact:
         k3s_server_config: "{{ k3s_server_config | combine({'token': hostvars[groups['server'][0]].random_token}) }}"
 
-    - name: Convert server config to YAML and write to file
+    - name: Write K3s server configuration
       when: not ansible_check_mode
       ansible.builtin.copy:
         content: "{{ k3s_server_config | to_nice_yaml }}"
-        dest: "/etc/rancher/k3s/config.yaml"
+        dest: /etc/rancher/k3s/config.yaml
         mode: "0640"
       register: k3s_server_config_result
     
