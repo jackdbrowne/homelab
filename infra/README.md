@@ -1,10 +1,10 @@
 # OpenTofu for the Talos rebuild
 
-The R2 bootstrap manages one private state bucket. The Proxmox and Talos roots read the proposed inventory and have no managed resources or data sources yet. Ansible and Argo CD still manage the existing cluster. Merging this change runs no provisioning.
+Create one private bucket manually. The R2 root then imports it and stores its encrypted state in that same bucket. The Proxmox and Talos roots read the proposed inventory and have no managed resources or data sources yet. Ansible and Argo CD still manage the existing cluster. Merging this change runs no provisioning.
 
 | Root | Provider | Encrypted state in the default workspace |
 | --- | --- | --- |
-| [r2](r2/) | [cloudflare/cloudflare](https://github.com/cloudflare/terraform-provider-cloudflare/blob/v5.30.0/docs/resources/r2_bucket.md) | Local `infra/r2/terraform.tfstate` |
+| [r2](r2/) | [cloudflare/cloudflare](https://github.com/cloudflare/terraform-provider-cloudflare/blob/v5.30.0/docs/resources/r2_bucket.md) | R2 `r2/terraform.tfstate` |
 | [proxmox](proxmox/) | [bpg/proxmox](https://github.com/bpg/terraform-provider-proxmox) | R2 `proxmox/terraform.tfstate` |
 | [talos](talos/) | [siderolabs/talos](https://github.com/siderolabs/terraform-provider-talos) | R2 `talos/terraform.tfstate` |
 
@@ -35,41 +35,44 @@ tofu -chdir=infra/talos providers lock -platform=darwin_arm64 -platform=linux_am
 
 ## Bootstrap the state bucket
 
-**Operator procedure for a future deployment.** Skip this section for PR checks. Use one trusted checkout on the LAN and the default workspace. A second checkout cannot see the local state or lock. Restore the current state before switching machines.
+**Operator procedure for a future deployment.** Skip this section for PR checks. Run these tasks from a trusted checkout in the default workspace. The bucket must exist before any backend can initialize.
 
-Enable R2 on the Cloudflare account. Inject these variables from 1Password at runtime. Keep secrets out of command arguments, shell tracing, Git and CI. Use a distinct stable passphrase per root and keep independent recovery copies. [OpenTofu encryption](https://opentofu.org/docs/language/state/encryption/) enforces AES-GCM for state and saved plans. Losing a passphrase makes the corresponding files unreadable.
+1. Enable R2 and manually create a dedicated private bucket in Cloudflare, for example `homelab-opentofu-state`. Match [bucket.tf](r2/bucket.tf) with the default jurisdiction, Western Europe location preference and Standard storage. Keep public access disabled. Avoid expiration rules on state objects.
+2. Create an [R2 Object Read & Write token](https://developers.cloudflare.com/r2/api/tokens/) scoped to this bucket. Its S3 keys allow listing, reading, writing and deleting objects, including releasing locks. The keys can access every root's objects. Keep them separate from the provider's Cloudflare API token and from DNS, tunnel and backup credentials.
+3. Inject the variables below from 1Password. Keep secrets out of command arguments, shell tracing, Git and CI. Use a distinct stable passphrase per root and keep independent recovery copies. [OpenTofu encryption](https://opentofu.org/docs/language/state/encryption/) enforces AES-GCM for state and saved plans.
 
-| Variable | When to supply it |
+| Environment variable | Used by |
 | --- | --- |
+| `TF_VAR_r2_account_id` | All roots. Use the same 32 lowercase hexadecimal digits throughout. |
+| `TF_VAR_r2_bucket` | All roots. The exact name of the existing private bucket. |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | All backends, including `infra/r2`. Use the bucket-scoped R2 S3 key pair. |
 | `TF_VAR_state_passphrase` | Every operator command, including initialization. Load the selected root's high-entropy passphrase of at least 16 characters. |
-| `TF_VAR_r2_account_id` | Bucket administration and remote backends. Use the same 32 lowercase hexadecimal digits throughout. |
-| `TF_VAR_r2_bucket` | Bucket administration and remote backends. Choose one dedicated name such as `homelab-opentofu-state`. |
-| `CLOUDFLARE_API_TOKEN` | Bucket administration only. Scope Workers R2 Storage Write to the target account. |
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Remote backends only. Use the bucket-scoped R2 S3 pair described below. |
+| `CLOUDFLARE_API_TOKEN` | R2 provider only, for import, plan and later bucket changes. Scope Workers R2 Storage Write to the target account. |
 
-1. Load the **R2 bootstrap** passphrase, account, bucket and Cloudflare token. Run `task r2:init` to initialize the local backend. If the bucket already exists, follow the recovery instructions before planning.
-2. Run `task r2:plan`. On first creation expect only `cloudflare_r2_bucket.state`. Verify the account, name, default jurisdiction and Western Europe location preference. Keep public access disabled and avoid expiration rules on state objects.
-3. When ready to create the bucket, run `task r2:apply`. It computes a fresh plan and asks for confirmation. Recheck the changes before approving. Run `task r2:plan` again and require no changes.
-4. Back up the encrypted local state outside this checkout and outside the bucket after every change. Record the revision and test recovery with the escrowed passphrase. Keep the bucket through cluster rebuilds. `prevent_destroy` guards planned deletion while the resource stays in configuration. It cannot prevent deletion through Cloudflare.
-5. Remove the admin token from the session. Create an [R2 Object Read & Write token](https://developers.cloudflare.com/r2/api/tokens/) scoped to this bucket. It needs object deletion for lock release and can access both state keys. Store the access key pair separately from DNS, tunnel and backup credentials.
-6. Load the S3 pair and the **Proxmox** passphrase, then run `task proxmox:init`. Switch to the **Talos** passphrase before `task talos:init`. These commands contact R2. Never reuse a production key for a scratch test. Save plans under `infra/_out/` or outside the checkout.
+### Adopt the bucket once
 
-### Recover the bucket mapping
-
-Stop all writers. Restore the latest encrypted bootstrap state and its matching passphrase, then initialize and review a plan. If no usable copy survives but the bucket still exists, verify its identity and use a clean checkout with the bootstrap variables loaded. The pinned provider supports [import by account, name and jurisdiction](https://github.com/cloudflare/terraform-provider-cloudflare/blob/v5.30.0/docs/resources/r2_bucket.md#import).
+Load the **R2** passphrase and credentials. Run each command separately and stop on error.
 
 ```sh
 task r2:init
-tofu -chdir=infra/r2 import cloudflare_r2_bucket.state "$TF_VAR_r2_account_id/$TF_VAR_r2_bucket/default"
+task r2:import
 task r2:plan
 ```
 
-Investigate any difference before applying. Back up the recovered state. Import only restores the bucket mapping. Missing remote state objects require their own backups.
+The [provider import](https://github.com/cloudflare/terraform-provider-cloudflare/blob/v5.30.0/docs/resources/r2_bucket.md#import) reads `<account_id>/<bucket_name>/default` and records `cloudflare_r2_bucket.state` in `r2/terraform.tfstate`. Import writes remote state and a temporary lock. It leaves the bucket settings unchanged. **Require a no-change plan.** Investigate any difference, including the actual location assigned by Cloudflare. Never approve bucket creation or replacement to reconcile a mismatch.
+
+Back up the encrypted state object outside the bucket. Unset `CLOUDFLARE_API_TOKEN`. Keep the account ID, bucket and S3 pair loaded. Switch to the **Proxmox** passphrase for `task proxmox:init`, then the **Talos** passphrase for `task talos:init`.
+
+### Subsequent use
+
+A new checkout only needs the applicable initialization tasks and matching credentials. Skip import when the bucket is already tracked. For a later intentional bucket change, review `task r2:plan` and then the fresh interactive plan from `task r2:apply`. The apply task checks for the imported resource in state first. Keep the bucket through cluster rebuilds. `prevent_destroy` guards against planned deletion while the resource stays in configuration. It cannot prevent deletion through Cloudflare.
 
 ## Locking and recovery
 
-The Proxmox and Talos roots use the [OpenTofu S3 backend](https://opentofu.org/docs/language/settings/backends/s3/) with [R2 compatibility settings](https://developers.cloudflare.com/terraform/versioning-with-git/store-state-remotely/) and native lock files. Before commissioning, use a separate scratch bucket to test concurrent writers, lock release, encrypted state and recovery for each root. Each lock protects only its own state key. Serialize changes spanning both roots.
+All three roots use the [OpenTofu S3 backend](https://opentofu.org/docs/language/settings/backends/s3/) with [R2 compatibility settings](https://developers.cloudflare.com/terraform/versioning-with-git/store-state-remotely/) and native lock files. Before commissioning, use a separate scratch bucket to test concurrent writers, lock release, encrypted state and recovery for each root. Each lock protects only its own state key. Serialize changes spanning multiple roots. Never reuse a production key for a scratch test. Save plans under `infra/_out/` or outside the checkout.
 
-[R2 lacks S3 bucket versioning](https://developers.cloudflare.com/r2/api/s3/api/). Retain timestamped copies of the **encrypted objects** outside the bucket after successful changes and before destructive operations. Record the root and Git revision. Keep old encryption keys while their snapshots exist. Test restore to a separate bucket, verify state lineage and serial, and compare with the actual machines before resuming work. If state unexpectedly disappears, stop and verify the account, bucket, key and workspace. Never apply an empty replacement state or break an active lock.
+[R2 lacks S3 bucket versioning](https://developers.cloudflare.com/r2/api/s3/api/). Retain timestamped copies of the **encrypted objects** outside the bucket after import, after successful changes and before destructive operations. Record the root and Git revision. Keep old encryption keys while their snapshots exist. Test restore to a separate bucket, verify state lineage and serial, and compare with the actual machines before resuming work. If state unexpectedly disappears, stop and verify the account, bucket, key and workspace. Never apply an empty replacement state or break an active lock.
+
+If the bucket was deleted, recreate it manually with matching settings and restore the encrypted objects to their original keys before resuming work. If only the bucket mapping is lost and no usable backup for it survives, verify the bucket identity and absence of the mapping, then repeat `task r2:init`, `task r2:import` and `task r2:plan`. Reimport cannot recover other roots' state. A new checkout alone is never a reason to reimport.
 
 Machine definitions, Talos identity and bootstrap, the Argo CD handoff and the one-time OpenTodo restore belong in later changes. Keep application backups and cluster recovery credentials independent of OpenTofu state.

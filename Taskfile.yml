@@ -7,31 +7,41 @@ tasks:
       - sh infra/check.sh
 
   r2:init:
-    desc: Initialize the R2 bootstrap with local state
+    desc: Initialize the R2 root in the manually created bucket
     requires:
-      vars: [TF_VAR_state_passphrase]
+      vars: &backend_vars [TF_VAR_r2_account_id, TF_VAR_r2_bucket, TF_VAR_state_passphrase, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY]
     cmds:
       - tofu -chdir=infra/r2 init -input=false -lockfile=readonly
 
-  r2:plan:
-    desc: Preview changes to the state bucket
+  r2:import:
+    desc: Adopt the existing bucket once after r2:init
     requires:
-      vars: &bucket_vars [TF_VAR_r2_account_id, TF_VAR_r2_bucket, TF_VAR_state_passphrase, CLOUDFLARE_API_TOKEN]
+      vars: &bucket_vars [TF_VAR_r2_account_id, TF_VAR_r2_bucket, TF_VAR_state_passphrase, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, CLOUDFLARE_API_TOKEN]
+    cmds:
+      - tofu -chdir=infra/r2 import -input=false cloudflare_r2_bucket.state "$TF_VAR_r2_account_id/$TF_VAR_r2_bucket/default"
+
+  r2:plan:
+    desc: Preview changes to the imported state bucket
+    requires:
+      vars: *bucket_vars
     cmds:
       - tofu -chdir=infra/r2 plan -input=false
 
   r2:apply:
-    desc: Review a fresh plan and confirm state bucket changes interactively
+    desc: Review a fresh plan and confirm changes to the imported bucket
     interactive: true
     requires:
       vars: *bucket_vars
+    preconditions:
+      - sh: tofu -chdir=infra/r2 state list cloudflare_r2_bucket.state | grep -Fxq cloudflare_r2_bucket.state
+        msg: Cannot confirm bucket ownership in state. Check the backend and credentials. For first adoption run task r2:import.
     cmds:
       - tofu -chdir=infra/r2 apply
 
   proxmox:init:
     desc: Initialize Proxmox state in the existing R2 bucket
     requires:
-      vars: &backend_vars [TF_VAR_r2_account_id, TF_VAR_r2_bucket, TF_VAR_state_passphrase, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY]
+      vars: *backend_vars
     cmds:
       - tofu -chdir=infra/proxmox init -input=false -lockfile=readonly
 

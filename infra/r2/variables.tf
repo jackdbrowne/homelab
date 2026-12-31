@@ -11,7 +11,7 @@ variable "r2_account_id" {
 
 variable "r2_bucket" {
   type        = string
-  description = "Name of the private bucket for remote OpenTofu state."
+  description = "Existing private R2 bucket to import and use for remote state."
   nullable    = false
 
   validation {

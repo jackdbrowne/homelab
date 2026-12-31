@@ -41,7 +41,7 @@ The manifests are the source of truth for addresses, hostnames, versions and com
 
 ## 📁 Repository map
 
-[OpenTofu foundations](infra/README.md) for the planned Talos rebuild live in `infra/`. Only the R2 bootstrap defines a resource. Creating the state bucket requires a separate operator action.
+[OpenTofu foundations](infra/README.md) for the planned Talos rebuild live in `infra/`. Create the private R2 bucket manually once, then adopt it with `task r2:import` after initializing its remote backend.
 
 ```text
 ansible/
