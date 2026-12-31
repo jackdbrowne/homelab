@@ -43,7 +43,7 @@
 
     - name: Install Sealed Secrets
       kubernetes.core.k8s:
-        definition: "{{ lookup('kubernetes.core.kustomize', dir='{{ role_path }}/../../kubernetes/controllers/sealed-secrets', enable_helm=True) }}"
+        definition: "{{ lookup('kubernetes.core.kustomize', dir=playbook_dir ~ '/../kubernetes/controllers/sealed-secrets', enable_helm=True) }}"
         kubeconfig: '/etc/rancher/k3s/k3s.yaml'
         wait: true
       register: sealed_secrets_result

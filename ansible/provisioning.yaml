@@ -1,10 +1,11 @@
 ---
-- name: Pre checks
+- name: Check the whole inventory before changing any server
   hosts: all
   pre_tasks:
     - name: Verify Ansible is version 2.15 or above. (If this fails you may need to update Ansible)
       ansible.builtin.assert:
-        that: ansible_version.full is version_compare('2.15', '>=')
+        that:
+          - ansible_version.full is version('2.15', '>=')
         msg: >
           "Ansible is out of date. See here for more info: https://docs.technotim.com/posts/ansible-automation/"
 
@@ -57,10 +58,11 @@
     - k3s_server
   tags: k3s
 
-- name: Charts Provisioning
+- name: Bootstrap controllers before handing reconciliation to Argo CD
   hosts: server
   become: true
   gather_facts: true
+  tags: charts
   pre_tasks:
     - name: Install Prometheus Operator CRDs
       ansible.builtin.import_tasks: tasks/monitoring_crds.yaml
@@ -69,4 +71,3 @@
     - coredns
     - sealed_secrets
     - argocd
-  tags: charts

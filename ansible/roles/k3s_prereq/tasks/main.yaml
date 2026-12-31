@@ -45,7 +45,6 @@
     group: root
     mode: '644'
 
-
 - name: Sysctl configuration
   ansible.posix.sysctl:
     name: "{{ item.key }}"
