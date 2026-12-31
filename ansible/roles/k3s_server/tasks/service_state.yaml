@@ -1,0 +1,12 @@
+---
+- name: Select K3s service state from changed inputs
+  ansible.builtin.set_fact:
+    k3s_server_service_state: >-
+      {{ (k3s_server_force_restart | default(true) | bool
+      or k3s_service.changed | default(false)
+      or k3s_server_config_result.changed | default(false)
+      or k3s_prereq_registries.changed | default(false)
+      or k3s_prereq_kubelet.changed | default(false)
+      or k3s_download_x64.changed | default(false)
+      or k3s_download_arm64.changed | default(false)
+      or (k3s_server_running_version.stdout | default(k3s_version | default('')) != k3s_version | default(''))) | ternary('restarted', 'started') }}

@@ -1,0 +1,13 @@
+---
+- hosts: all
+  gather_facts: false
+  tasks:
+    - ansible.builtin.fail: {msg: 'Syntax-check fixture only; do not execute.'}
+    - import_role: {name: helm, tasks_from: upgrade_preflight}
+    - import_role: {name: helm, tasks_from: upgrade}
+    - import_role: {name: kube_vip, tasks_from: upgrade_preflight}
+    - import_role: {name: kube_vip, tasks_from: upgrade}
+    - import_role: {name: k3s_server, tasks_from: upgrade_preflight}
+    - import_role: {name: k3s_server, tasks_from: upgrade}
+    - import_role: {name: gateway_api, tasks_from: upgrade_preflight}
+    - import_role: {name: gateway_api, tasks_from: upgrade}

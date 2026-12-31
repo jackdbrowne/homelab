@@ -50,57 +50,18 @@
       ansible.builtin.set_fact:
         k3s_server_config: "{{ k3s_server_config | combine(k3s_server_config_yaml | from_yaml) }}"
 
-- name: Configure the API VIP on participating servers
-  when: k3s_server_vip_enabled | bool
-  block:
-    - name: Persist the API VIP VLAN in Netplan
-      ansible.builtin.template:
-        src: k3s-vip-vlan.yaml.j2
-        dest: /etc/netplan/60-k3s-vlan30.yaml
-        owner: root
-        group: root
-        mode: "0600"
-      register: k3s_server_vip_netplan
+- name: Configure the API VIP
+  ansible.builtin.import_tasks: vip.yaml
 
-    - name: Check the current IPv4 address on the API VIP interface
-      ansible.builtin.command: "ip -4 -o address show dev {{ k3s_server_vip_interface }}"
-      check_mode: false
-      changed_when: false
-      failed_when: k3s_server_vip_address.rc not in [0, 1]
-      register: k3s_server_vip_address
-
-    - name: Apply the API VIP VLAN configuration
-      when:
-        - not ansible_check_mode
-        - k3s_server_vip_netplan.changed or k3s_server_vip_vlan.address not in k3s_server_vip_address.stdout.split()
-      block:
-        - name: Apply Netplan
-          ansible.builtin.command: netplan apply
-          changed_when: true
-
-        - name: Wait for the configured VLAN address
-          ansible.builtin.command: "ip -4 -o address show dev {{ k3s_server_vip_interface }}"
-          register: k3s_server_vip_address
-          until:
-            - k3s_server_vip_address.rc == 0
-            - k3s_server_vip_vlan.address in k3s_server_vip_address.stdout.split()
-          retries: 10
-          delay: 2
-          changed_when: false
-
-    - name: Create kube-vip static pod manifest
-      ansible.builtin.template:
-        src: kube-vip.pod.yaml.j2
-        dest: /var/lib/rancher/k3s/agent/pod-manifests/kube-vip.yaml
-        owner: root
-        group: root
-        mode: "0644"
-
-- name: Remove the kube-vip static pod from non-participating servers
-  when: not (k3s_server_vip_enabled | bool)
-  ansible.builtin.file:
-    path: /var/lib/rancher/k3s/agent/pod-manifests/kube-vip.yaml
-    state: absent
+- name: Read the running K3s version for upgrade reconciliation
+  ansible.builtin.command:
+    argv: [k3s, kubectl, '--request-timeout=10s', get, node, '{{ inventory_hostname }}', '-o=jsonpath={.status.nodeInfo.kubeletVersion}']
+  delegate_to: '{{ groups["server"][0] }}'
+  register: k3s_server_running_version
+  changed_when: false
+  when:
+    - not (k3s_server_force_restart | default(true) | bool)
+    - not ansible_check_mode
 
 - name: Init first server node
   when: inventory_hostname == groups['server'][0]
@@ -124,11 +85,15 @@
       ansible.builtin.systemd:
         daemon_reload: true
 
-    - name: Enable and start K3s service
+    - name: Determine the desired K3s service action
+      ansible.builtin.import_tasks: service_state.yaml
+      when: not ansible_check_mode
+
+    - name: Reconcile K3s service
       when: not ansible_check_mode
       ansible.builtin.service:
         name: k3s
-        state: restarted
+        state: "{{ k3s_server_service_state }}"
         enabled: true
 
     - name: Pause to allow first server startup
@@ -189,23 +154,15 @@
       ansible.builtin.systemd:
         daemon_reload: true
 
-    # Always restart a joined server so a re-run of site.yml — whether it only
-    # bumped k3s_version or changed config — brings it onto the new runtime, the
-    # same way the first server above always restarts. On a multi-server cluster
-    # set k3s_server_serial to 1 so the servers restart one at a time (see README).
-    - name: Restart K3s service
-      when:
-        - ansible_facts.services['k3s.service'] is defined
-        - ansible_facts.services['k3s.service'].state == 'running'
-      ansible.builtin.service:
-        name: k3s
-        state: restarted
+    - name: Determine the desired K3s service action
+      ansible.builtin.import_tasks: service_state.yaml
+      when: not ansible_check_mode
 
-    - name: Enable and start K3s service
-      when: ansible_facts.services['k3s.service'] is not defined or ansible_facts.services['k3s.service'].state != 'running'
+    - name: Reconcile K3s service
+      when: not ansible_check_mode
       ansible.builtin.service:
         name: k3s
-        state: started
+        state: "{{ k3s_server_service_state }}"
         enabled: true
 
     - name: Verify that the servers started so far joined

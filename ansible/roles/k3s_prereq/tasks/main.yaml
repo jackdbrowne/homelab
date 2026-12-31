@@ -24,6 +24,7 @@
     state: directory
 
 - name: Create registries file
+  register: k3s_prereq_registries
   ansible.builtin.template:
     src: registries.j2
     dest: "/etc/rancher/k3s/registries.yaml"
@@ -38,6 +39,7 @@
     state: directory
 
 - name: Create kubelet config
+  register: k3s_prereq_kubelet
   ansible.builtin.template:
     src: config_kubelet.j2
     dest: '/var/lib/rancher/k3s/agent/etc/kubelet.conf.d/10-k3s-overrides.conf'

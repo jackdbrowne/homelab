@@ -1,0 +1,5 @@
+---
+- name: Reconcile the API VIP using the existing server role
+  ansible.builtin.include_role:
+    name: k3s_server
+    tasks_from: vip

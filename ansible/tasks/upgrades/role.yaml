@@ -1,0 +1,8 @@
+---
+- name: Run the selected role's upgrade tasks
+  ansible.builtin.include_role:
+    name: '{{ upgrade_entry.name }}'
+    tasks_from: upgrade
+- name: Verify cluster health after the role
+  ansible.builtin.import_tasks: health.yaml
+  delegate_to: '{{ groups["server"][0] }}'

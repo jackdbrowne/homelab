@@ -1,0 +1,20 @@
+---
+- name: Check the current and desired kube-vip images on participating servers
+  when: k3s_server_vip_enabled | bool
+  block:
+    - name: Read the current kube-vip image
+      ansible.builtin.command:
+        argv: [k3s, kubectl, '--server=https://{{ upgrade_api_endpoint }}:{{ upgrade_api_port }}', -n, kube-system, get, pod, 'kube-vip-{{ inventory_hostname }}', '-o=jsonpath={.spec.containers[0].image}']
+      delegate_to: '{{ groups["server"][0] }}'
+      register: vip_upgrade_current
+      changed_when: false
+    - name: Read the desired kube-vip image from the existing template
+      ansible.builtin.set_fact:
+        vip_upgrade_desired: "{{ (lookup('template', role_path ~ '/templates/kube-vip.pod.yaml.j2') | from_yaml).spec.containers[0].image }}"
+    - name: Refuse kube-vip downgrades or unrecognised image versions
+      ansible.builtin.assert:
+        that:
+          - vip_upgrade_current.stdout is match('^ghcr\\.io/kube-vip/kube-vip:v[0-9]+\\.[0-9]+\\.[0-9]+$')
+          - vip_upgrade_desired is match('^ghcr\\.io/kube-vip/kube-vip:v[0-9]+\\.[0-9]+\\.[0-9]+$')
+          - vip_upgrade_desired.split(':')[-1][1:] is version(vip_upgrade_current.stdout.split(':')[-1][1:], '>=', version_type='semver')
+        fail_msg: Cannot compare kube-vip image versions or the requested image is a downgrade; review the static pod manually.

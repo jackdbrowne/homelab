@@ -13,13 +13,7 @@
   run_once: true
   block:
     - name: Install Gateway API
-      kubernetes.core.k8s:
-        kubeconfig: '/etc/rancher/k3s/k3s.yaml'
-        src: "https://github.com/kubernetes-sigs/gateway-api/releases/download/{{ gateway_api_version  }}/experimental-install.yaml"
-      register: gateway_api_result
-      delay: 1
-      retries: 3
-      until: gateway_api_result is not failed
+      ansible.builtin.import_tasks: gateway_api.yaml
 
     - name: Install Cilium
       kubernetes.core.k8s:

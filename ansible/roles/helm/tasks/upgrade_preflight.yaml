@@ -1,0 +1,26 @@
+---
+- name: Check for an installed Helm binary
+  ansible.builtin.stat:
+    path: '{{ helm_install_dir }}/helm'
+  register: helm_upgrade_binary
+- name: Require an installed, executable Helm binary
+  ansible.builtin.assert:
+    that:
+      - helm_upgrade_binary.stat.exists
+      - helm_upgrade_binary.stat.isreg | default(false)
+      - helm_upgrade_binary.stat.executable | default(false)
+    fail_msg: Helm must be an executable regular file; investigate its installation and permissions before upgrading.
+- name: Read the installed Helm version
+  ansible.builtin.command:
+    argv: ['{{ helm_install_dir }}/helm', version]
+  register: helm_upgrade_current
+  changed_when: false
+- name: Require recognisable Helm versions and refuse downgrades
+  ansible.builtin.assert:
+    that:
+      - current_helm is match('^v[0-9]+\\.[0-9]+\\.[0-9]+$')
+      - helm_version is match('^v[0-9]+\\.[0-9]+\\.[0-9]+$')
+      - helm_version[1:] is version(current_helm[1:], '>=', version_type='semver')
+    fail_msg: Unable to compare Helm versions, or the requested version would downgrade Helm.
+  vars:
+    current_helm: "{{ helm_upgrade_current.stdout | regex_search('v[0-9]+\\.[0-9]+\\.[0-9]+') | default('', true) }}"
