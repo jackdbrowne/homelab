@@ -23,7 +23,7 @@
 
     - name: Install Cilium
       kubernetes.core.k8s:
-        definition: "{{ lookup('kubernetes.core.kustomize', dir='{{ role_path }}/../../kubernetes/networking/cilium', enable_helm=True) }}"
+        definition: "{{ lookup('kubernetes.core.kustomize', dir=playbook_dir ~ '/../kubernetes/networking/cilium', enable_helm=True) }}"
         kubeconfig: '/etc/rancher/k3s/k3s.yaml'
         wait: true
       register: cilium_result
