@@ -25,7 +25,7 @@ spec:
               app.kubernetes.io/name: prometheus
         - podSelector:
             matchLabels:
-              batch.kubernetes.io/job-name: wiki-setup-v2
+              batch.kubernetes.io/job-name: wiki-setup-v3
       ports:
         - protocol: TCP
           port: 3000
