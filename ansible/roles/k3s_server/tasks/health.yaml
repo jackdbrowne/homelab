@@ -18,6 +18,12 @@
   changed_when: false
   check_mode: false
 
+- name: Wait for inventory agents to be Ready without requiring etcd membership
+  ansible.builtin.command: k3s kubectl wait --timeout=120s --for=condition=Ready node/{{ item }}
+  loop: "{{ groups['agent'] | default([]) }}"
+  changed_when: false
+  check_mode: false
+
 - name: Wait for all participating kube-vip pods
   ansible.builtin.command: >-
     k3s kubectl -n kube-system wait --timeout=120s --for=condition=Ready pod/kube-vip-{{ item }}

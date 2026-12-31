@@ -11,9 +11,18 @@
   changed_when: false
   check_mode: false
 
-- name: Verify cluster health before provisioning
-  ansible.builtin.import_tasks: health.yaml
-  run_once: true
+- name: Read the local server token on existing joined servers
+  when: inventory_hostname != groups['server'][0] and k3s_token is not defined
+  no_log: true
+  block:
+    - name: Load the existing node's server token without contacting another host
+      ansible.builtin.slurp:
+        src: /var/lib/rancher/k3s/server/token
+      register: k3s_local_token
+
+    - name: Require a nonempty server token before changing any server
+      ansible.builtin.assert:
+        that: k3s_local_token.content | b64decode | trim | length > 0
 
 - name: Check the kube-vip image on participating servers
   when: k3s_server_vip_enabled | bool

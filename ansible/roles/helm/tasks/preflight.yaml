@@ -11,8 +11,10 @@
       - current is match(version_pattern)
       - helm_version is match(version_pattern)
       - helm_version[1:] is version(current[1:], '>=', version_type='semver')
-      - current.split('.')[0] == helm_version.split('.')[0] or provision_allow_helm_major | default(false) | bool
-    success_msg: "Helm {{ current }} → {{ helm_version }}"
+      - ansible_check_mode or current.split('.')[0] == helm_version.split('.')[0] or provision_allow_helm_major | default(false) | bool
+    success_msg: >-
+      Helm {{ current }} → {{ helm_version }}
+      {{ '(apply requires provision_allow_helm_major=true)' if current.split('.')[0] != helm_version.split('.')[0] else '' }}
     fail_msg: >-
       Refusing Helm {{ current }} → {{ helm_version }}. Check version formats and downgrades.
       For a reviewed major upgrade pass -e provision_allow_helm_major=true.

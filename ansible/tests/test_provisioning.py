@@ -39,7 +39,7 @@ cluster:
         # Keep the real play ordering, conditions, tags and failure handling.
         play = (ROOT / "provisioning.yaml").read_text()
         play = play.replace("become: true", "become: false").replace("ansible_facts.", "mock_facts.")
-        play = play.replace("  hosts: cluster", "  hosts: cluster\n  gather_facts: false")
+        play = play.replace("  hosts: server", "  hosts: server\n  gather_facts: false", 1)
         play = play.replace('path: "{{ item }}"', 'path: "{{ mock_state | default(playbook_dir) }}"')
         self.write("provisioning.yaml", play)
         self.write("tasks/monitoring_crds.yaml", "- debug: msg=BOOTSTRAP_CRDS\n")
@@ -68,12 +68,16 @@ cluster:
         self.write("roles/cilium/tasks/gateway_preflight.yaml", gateway)
         self.write("roles/cilium/tasks/gateway_patch.yaml", "- debug: msg=PREVIEW_GATEWAY\n")
         self.write("roles/cilium/tasks/gateway_apply.yaml", "- debug: msg=RUN_GATEWAY_{{inventory_hostname}}\n")
-        self.write("roles/k3s_server/tasks/preflight.yaml", "- debug: msg=HEALTH\n")
+        self.write("roles/k3s_server/tasks/preflight.yaml", "- debug: msg=K3S_PREFLIGHT\n")
         self.write("roles/k3s_server/tasks/health.yaml", """
+- debug:
+    msg: "HEALTH_{{ groups['server'] | join('_') }}"
+  when: provision_validated is not defined
 - assert:
     that: not fail_health | default(false)
     success_msg: "RECOVERED_{{ inventory_hostname }}"
     fail_msg: UNHEALTHY
+  when: provision_validated is defined
 """)
         for role in ("helm", "k3s_prereq"):
             # Feed fixture versions into the actual comparison tasks.
@@ -88,7 +92,21 @@ cluster:
     provision_k3s_running:
       stdout: "{{ running | default(k3s_version) }}"
 """ + checks[validation:])
+        server = (ROOT / "roles/k3s_server/tasks/main.yaml").read_text()
+        join = server[server.index("- name: Use the bootstrap token"):server.index("- name: Write K3s")]
         self.write("roles/k3s_server/tasks/main.yaml", """
+- set_fact:
+    random_token: bootstrap-fixture
+  when: provision_initial_install and inventory_hostname == groups['server'][0]
+- set_fact:
+    k3s_local_token:
+      content: "{{ 'local-fixture' | b64encode }}"
+    k3s_server_config: {}
+""" + join + """
+- assert:
+    that: k3s_server_config.token == ('bootstrap-fixture' if provision_initial_install else 'local-fixture')
+    success_msg: JOIN_SOURCE_OK
+  when: inventory_hostname != groups['server'][0] and k3s_token is not defined
 - set_fact:
     k3s_service: {changed: false}
     k3s_server_config_result: {changed: false}
@@ -158,6 +176,7 @@ cluster:
     def test_bootstrap(self):
         result = self.play(provision_bootstrap=True, mock_state=str(self.path / "missing"))
         self.assertIn("RUN_cluster_first", result)
+        self.assertIn("JOIN_SOURCE_OK", result)
         self.assertIn("BOOTSTRAP_CRDS", result)
 
     def test_refuse_bootstrap_on_existing_hosts(self):
@@ -166,8 +185,58 @@ cluster:
     def test_missing_install(self):
         self.assertIn("Inspect missing or existing", self.play(mock_state=str(self.path / "missing"), fails=True))
 
-    def test_limit(self):
-        self.assertIn("full server inventory", self.play("--limit", "first", fails=True))
+    def test_limit_excludes_first_and_implicit_gateway(self):
+        result = self.play("--limit", "second", route_version="v1.6.0")
+        self.assertIn("HEALTH_first_second", result)
+        self.assertIn("RUN_k3s_prereq_second", result)
+        self.assertIn("JOIN_SOURCE_OK", result)
+        self.assertIn("RECOVERED_second", result)
+        self.assertNotIn("RUN_helm_first", result)
+        self.assertNotIn("PREVIEW_GATEWAY", result)
+        self.assertNotIn("RUN_GATEWAY", result)
+
+    def test_limited_helm_only(self):
+        result = self.play("--limit", "second", "--tags", "helm", running="v1.27.0+k3s1")
+        self.assertIn("RUN_helm_second", result)
+        self.assertIn("HEALTH_first_second", result)
+        self.assertNotIn("RUN_helm_first", result)
+        self.assertNotIn("K3S_PREFLIGHT", result)
+        self.assertNotIn("RUN_k3s", result)
+
+    def test_limited_explicit_gateway(self):
+        result = self.play("--limit", "second", "--tags", "gateway_api", route_version="v1.6.0")
+        self.assertIn("RUN_GATEWAY_second", result)
+        self.assertNotIn("RUN_helm", result)
+        self.assertNotIn("K3S_PREFLIGHT", result)
+
+    def test_limited_bootstrap_rejected(self):
+        result = self.play("--limit", "first", provision_bootstrap=True, fails=True)
+        self.assertIn("Bootstrap requires every server", result)
+
+    def add_agent(self):
+        with (self.path / "inventory.yaml").open("a") as inventory:
+            inventory.write("agent:\n  hosts:\n    worker:\n")
+
+    def test_agents_do_not_block_server_tools(self):
+        self.add_agent()
+        result = self.play("--tags", "helm,cilium_cli", running="v1.27.0+k3s1",
+                           cli_version="v0.20.1", mock_state="/does-not-exist")
+        self.assertIn("RUN_helm_first", result)
+        self.assertIn("RUN_CLI_second", result)
+        self.assertNotIn("RUN_helm_worker", result)
+        self.assertNotIn("K3S_PREFLIGHT", result)
+
+    def test_bootstrap_rejects_agents(self):
+        self.add_agent()
+        self.assertIn("no agents", self.play(provision_bootstrap=True, fails=True))
+
+    def test_helm_major_preview(self):
+        result = self.play("--check", "--tags", "helm", installed_helm="v3.9.9")
+        self.assertIn("apply requires", result)
+
+    def test_limit_does_not_bypass_version_guards(self):
+        result = self.play("--limit", "second", "--tags", "k3s", running="v1.28.0+k3s1", fails=True)
+        self.assertIn("desired[1]", result)
 
     def test_stop_on_failed_health_check(self):
         result = self.play(fail_health=True, fails=True)

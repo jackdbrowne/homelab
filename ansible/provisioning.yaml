@@ -1,36 +1,53 @@
 ---
-- name: Check the whole inventory before changing any server
-  hosts: cluster
+- name: Check selected servers before changing any of them
+  hosts: server
   become: true
   any_errors_fatal: true
-  tags: always
   tasks:
-    - name: Require the full server inventory and supported hosts
+    - name: Determine the scope of this run
+      ansible.builtin.set_fact:
+        provision_initial_install: "{{ provision_bootstrap | default(false) | bool }}"
+        # A host limit must not implicitly apply cluster-wide changes.
+        provision_gateway: >-
+          {{ provision_bootstrap | default(false) | bool or ansible_limit is not defined or
+             'gateway_api' in ansible_run_tags }}
+        provision_binaries: "{{ selected | intersect(binary_tags) | difference(ansible_skip_tags) | length > 0 }}"
+      vars:
+        binary_tags: [helm, k3s, cilium_cli]
+        selected: "{{ binary_tags if ansible_run_tags | intersect(['all', 'tagged']) else ansible_run_tags }}"
+      tags: always
+
+    - name: Require a consistent mode on the selected servers
       ansible.builtin.assert:
         that:
           - ansible_version.full is version('2.15', '>=')
-          - groups['agent'] | default([]) | length == 0
-          - ansible_play_hosts_all | sort == groups['server'] | sort
-          - ansible_facts.hostname == inventory_hostname
-          - ansible_facts.architecture in ['x86_64', 'aarch64'] or
-            (ansible_facts.architecture is search('arm') and ansible_facts.userspace_bits == '64')
-        fail_msg: Use Ansible 2.15+ with the full server inventory, matching hostnames and supported 64-bit hosts.
-
-    - name: Select initial installation only when explicitly requested
-      ansible.builtin.set_fact:
-        provision_initial_install: "{{ provision_bootstrap | default(false) | bool }}"
-
-    - name: Require the same installation mode on every server
-      ansible.builtin.assert:
-        that: groups['server'] | map('extract', hostvars, 'provision_initial_install') | unique | length == 1
+          - ansible_play_hosts_all | map('extract', hostvars, 'provision_initial_install') | unique | length == 1
       run_once: true
+      tags: always
 
-    - name: Require a complete run for initial installation
+    - name: Require a complete server-only inventory for initial installation
       ansible.builtin.assert:
         that:
+          - groups['agent'] | default([]) | length == 0
+          - ansible_play_hosts_all | sort == groups['server'] | sort
           - ansible_run_tags | list == ['all']
           - ansible_skip_tags | length == 0
+        fail_msg: Bootstrap requires every server, no agents and no tag filters.
       when: provision_initial_install
+      tags: always
+
+    - name: Require a supported architecture for binary installation
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.architecture in ['x86_64', 'aarch64'] or
+            (ansible_facts.architecture is search('arm') and ansible_facts.userspace_bits == '64')
+      when: provision_binaries
+      tags: always
+
+    - name: Match K3s hosts to their Kubernetes node names
+      ansible.builtin.assert:
+        that: ansible_facts.hostname == inventory_hostname
+      tags: k3s
 
     - name: Check for existing server state
       ansible.builtin.stat:
@@ -41,50 +58,52 @@
         - /etc/rancher/k3s/k3s.yaml
         - /var/lib/rancher/k3s/server
       register: provision_state
+      tags: k3s
 
     - name: Refuse partial installations and accidental bootstrap of existing servers
       ansible.builtin.assert:
         that: provision_state.results | map(attribute='stat.exists') | unique | list == [not provision_initial_install]
         fail_msg: Inspect missing or existing K3s state. Use provision_bootstrap=true only on fresh hosts.
+      tags: k3s
 
-    - name: Validate an existing cluster
+    - name: Check cluster health through a selected server
+      ansible.builtin.import_role:
+        name: k3s_server
+        tasks_from: health
+      when: not provision_initial_install
+      run_once: true
+      tags: always
+
+    - name: Validate selected upgrades before any writes
       when: not provision_initial_install
       block:
         - ansible.builtin.import_role:
             name: k3s_server
             tasks_from: preflight
+          tags: k3s
         - ansible.builtin.import_role:
             name: k3s_prereq
             tasks_from: preflight
+          tags: k3s
         - ansible.builtin.import_role:
             name: helm
             tasks_from: preflight
-          when:
-            - "'helm' not in ansible_skip_tags"
-            - ansible_run_tags | intersect(['all', 'tagged', 'helm']) | length > 0
-
-    - name: Check Cilium CLI on every server before making changes
-      ansible.builtin.import_role:
-        name: cilium
-        tasks_from: cli_preflight
-      when:
-        - not provision_initial_install
-        - "'cilium_cli' not in ansible_skip_tags"
-        - ansible_run_tags | intersect(['all', 'tagged', 'cilium_cli']) | length > 0
-
-    - name: Check the Gateway API bundle once before making changes
-      ansible.builtin.import_role:
-        name: cilium
-        tasks_from: gateway_preflight
-      run_once: true
-      when:
-        - not provision_initial_install
-        - "'gateway_api' not in ansible_skip_tags"
-        - ansible_run_tags | intersect(['all', 'tagged', 'gateway_api']) | length > 0
+          tags: helm
+        - ansible.builtin.import_role:
+            name: cilium
+            tasks_from: cli_preflight
+          tags: cilium_cli
+        - ansible.builtin.import_role:
+            name: cilium
+            tasks_from: gateway_preflight
+          run_once: true
+          when: provision_gateway
+          tags: gateway_api
 
     - name: Record successful preflight
       ansible.builtin.set_fact:
         provision_validated: true
+      tags: always
 
 - name: Provision one server at a time
   hosts: server
@@ -93,6 +112,11 @@
   serial: 1
   any_errors_fatal: true
   pre_tasks:
+    - name: Skip the rolling play when no server tasks are selected
+      ansible.builtin.meta: end_play
+      when: not provision_binaries
+      tags: always
+
     - name: Stop after inventory checks for a fresh installation in check mode
       ansible.builtin.meta: end_play
       when: ansible_check_mode and provision_initial_install
@@ -131,18 +155,22 @@
       tags: always
 
 - name: Reconcile Gateway API once after server provisioning
-  hosts: server[0]
+  hosts: server
   become: true
   gather_facts: false
   any_errors_fatal: true
   tags: gateway_api
   tasks:
+    - name: Skip cluster changes for implicit limited runs and previews
+      ansible.builtin.meta: end_play
+      when: not provision_gateway or ansible_check_mode
+
     - name: Apply the reviewed experimental bundle
       ansible.builtin.import_role:
         name: cilium
         tasks_from: gateway_apply
+      run_once: true
       when:
-        - not ansible_check_mode
         - provision_validated
         - provision_initial_install or gateway_update_needed
 
@@ -150,7 +178,8 @@
       ansible.builtin.import_role:
         name: k3s_server
         tasks_from: health
-      when: not ansible_check_mode and not provision_initial_install
+      run_once: true
+      when: not provision_initial_install
 
 - name: Bootstrap controllers before handing reconciliation to Argo CD
   hosts: server

@@ -83,9 +83,17 @@ ansible-playbook provisioning.yaml --check
 ansible-playbook provisioning.yaml
 ```
 
-The default run reconciles Helm, the Cilium CLI, the experimental Gateway API bundle, K3s (binary, systemd unit, server config, registries and kubelet settings) and the kube-vip static pod on participating servers. Use `--tags helm`, `--tags k3s`, `--tags cilium_cli` or `--tags gateway_api` to narrow both commands. The K3s tag includes kube-vip. Use the full inventory even with tags.
+The default run reconciles Helm, the Cilium CLI, the experimental Gateway API bundle, K3s (binary, systemd unit, server config, registries and kubelet settings) and the kube-vip static pod on participating servers. Use `--tags helm`, `--tags k3s`, `--tags cilium_cli` or `--tags gateway_api` to narrow both commands. The K3s tag includes kube-vip. Use the normal inventory and narrow the target servers with `--limit`. For example, to preview a K3s upgrade on the second server alone, run the following from `ansible/`.
 
-- Preflight checks all servers, their configured data mounts, the VIP interface, installed and running versions and cluster health. Unknown versions, downgrades and skipped K3s minor versions stop the run. A Helm major upgrade requires `-e provision_allow_helm_major=true` on both commands after review.
+```sh
+ansible-playbook provisioning.yaml --check --limit pve-k3s-02 --tags k3s
+```
+
+Existing servers use their local server token unless an explicit token is configured. The first server does not have to be selected. Plan compatible version steps across the whole cluster and finish the rollout on the remaining servers. Agent nodes can be present but this playbook only upgrades servers.
+
+**Gateway API changes affect the entire cluster.** A limited run skips Gateway API unless you explicitly include `--tags gateway_api`. In that case the first selected server performs the cluster-wide operation once.
+
+- Preflight checks cluster health through a selected server, including readiness of inventory nodes outside the limit. Version checks follow the selected tags. Only K3s runs check server state, data mounts, hostname and VIP configuration. Unknown versions, downgrades and skipped K3s minor versions stop the run. A Helm major upgrade requires `-e provision_allow_helm_major=true` when applying after review. Check mode can preview the upgrade without approval.
 - Check mode compares managed files and reports versions and planned K3s service state. It fetches the Gateway API manifest when selected and skips binary downloads and service changes. Review the version messages even when the recap shows zero changed files.
 - Provisioning completes one server at a time. K3s restarts when its inputs change or its running version differs. The playbook checks API readiness, node Ready and EtcdIsVoter conditions, kube-vip pods, Cilium, CoreDNS and Longhorn volumes before proceeding. These checks do not verify application traffic, backups or etcd quorum independently.
 - On failure, inspect the affected server before retrying. There is no automatic rollback. If a run stopped between writing configuration and restarting K3s, verify that the running process loaded those files.
@@ -98,7 +106,7 @@ To preview just the two networking pins in `roles/cilium/defaults/main.yaml`, ru
 ansible-playbook provisioning.yaml --check --tags cilium_cli,gateway_api
 ```
 
-The CLI is checked and installed per server. Argo CD continues to manage the Cilium chart. The first server compares the release annotations on all Gateway API CRDs and admission policies in the experimental bundle. If a resource is missing or behind, Ansible previews the patches before host changes and reconciles the bundle once after the servers. It waits for CRD establishment and verifies the versions. It leaves resources removed from upstream in place. Review Gateway API compatibility and any required stored-version migrations before applying. Remove `--check` to apply the reviewed pins.
+The CLI is checked and installed per server. Argo CD continues to manage the Cilium chart. The first selected server compares the release annotations on all Gateway API CRDs and admission policies in the experimental bundle. If a resource is missing or behind, Ansible previews the patches before host changes and reconciles the bundle once after the servers. It waits for CRD establishment and verifies the versions. It leaves resources removed from upstream in place. Review Gateway API compatibility and any required stored-version migrations before applying. Remove `--check` to apply the reviewed pins.
 
 ### Fresh cluster only
 

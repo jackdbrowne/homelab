@@ -106,10 +106,14 @@
     path: /var/lib/rancher/k3s/agent/pod-manifests/kube-vip.yaml
     state: absent
 
-- name: Use the first server's token on joining servers
+- name: Use the bootstrap token for new joins and the local server token on reruns
   when: inventory_hostname != groups['server'][0] and k3s_token is not defined
   ansible.builtin.set_fact:
-    k3s_server_config: "{{ k3s_server_config | combine({'token': hostvars[groups['server'][0]].random_token}) }}"
+    k3s_server_config: "{{ k3s_server_config | combine({'token': join_token}) }}"
+  vars:
+    join_token: >-
+      {{ hostvars[groups['server'][0]].random_token if provision_initial_install
+         else k3s_local_token.content | b64decode | trim }}
   no_log: true
 
 - name: Write K3s server configuration
@@ -166,6 +170,7 @@
 
 - name: Read the join token from the first server
   when:
+    - provision_initial_install
     - inventory_hostname == groups['server'][0]
     - k3s_token is not defined
     - groups['server'] | length > 1
