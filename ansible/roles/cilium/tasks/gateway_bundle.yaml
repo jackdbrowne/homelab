@@ -1,0 +1,25 @@
+---
+- name: Validate the requested Gateway API release
+  ansible.builtin.assert:
+    that: gateway_api_version is match('^v[0-9]+\.[0-9]+\.[0-9]+$')
+
+- name: Fetch the experimental release once for inspection and application
+  ansible.builtin.uri:
+    url: "https://github.com/kubernetes-sigs/gateway-api/releases/download/{{ gateway_api_version }}/experimental-install.yaml"
+    return_content: true
+    timeout: 60
+  register: gateway_bundle
+  check_mode: false
+  changed_when: false
+  no_log: true
+
+- name: Identify the CRDs and admission policies in the release
+  ansible.builtin.set_fact:
+    gateway_crds: "{{ resources | selectattr('kind', 'equalto', 'CustomResourceDefinition') | map(attribute='metadata.name') | list }}"
+    gateway_resource_count: "{{ resources | length }}"
+  vars:
+    resources: "{{ gateway_bundle.content | from_yaml_all | select | list }}"
+
+- name: Require a Gateway API bundle
+  ansible.builtin.assert:
+    that: "'gateways.gateway.networking.k8s.io' in gateway_crds"

@@ -11,17 +11,11 @@
       register: cilium_tempdir
 
     - name: Download and verify Cilium CLI archive
-      when: >-
-        ansible_facts.architecture == "x86_64" or
-        (ansible_facts.architecture is search("arm") and ansible_facts.userspace_bits == "64") or
-        ansible_facts.architecture is search("aarch64")
       ansible.builtin.get_url:
         url: "{{ archive_url }}"
         checksum: "sha256:{{ archive_url }}.sha256sum"
-        dest: "{{ cilium_tempdir.path }}/cilium-archive.tar.gz"
-        owner: root
-        group: root
-        mode: "0755"
+        dest: "{{ cilium_tempdir.path }}/cilium.tar.gz"
+        mode: "0600"
       register: cli_download
       retries: 5
       delay: 10
@@ -29,9 +23,28 @@
 
     - name: Extract the CLI
       ansible.builtin.unarchive:
-        src: "{{ cilium_tempdir.path }}/cilium-archive.tar.gz"
-        dest: /usr/local/bin
+        src: "{{ cilium_tempdir.path }}/cilium.tar.gz"
+        dest: "{{ cilium_tempdir.path }}"
+        remote_src: true
+
+    - name: Install the executable
+      ansible.builtin.copy:
+        src: "{{ cilium_tempdir.path }}/cilium"
+        dest: /usr/local/bin/cilium
+        remote_src: true
         owner: root
         group: root
         mode: "0755"
-        remote_src: true
+
+    - name: Verify installed CLI version
+      ansible.builtin.command: /usr/local/bin/cilium version --client
+      register: cli_installed
+      changed_when: false
+      failed_when: >-
+        cli_installed.rc != 0 or not cli_installed.stdout.startswith('cilium-cli: ' ~ cilium_cli_version ~ ' ')
+  always:
+    - name: Remove temporary CLI files
+      ansible.builtin.file:
+        path: "{{ cilium_tempdir.path }}"
+        state: absent
+      when: cilium_tempdir.path is defined

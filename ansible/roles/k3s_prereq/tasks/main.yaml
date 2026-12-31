@@ -1,51 +1,41 @@
 ---
 - name: Make rancher directory
+  when: provision_initial_install
   ansible.builtin.file:
     path: "/var/lib/rancher"
     mode: "0755"
     state: directory
 
 - name: Make manifests directory
+  when: provision_initial_install
   ansible.builtin.file:
     path: "/var/lib/rancher/k3s/server/manifests"
     mode: "0700"
     state: directory
 
 - name: Make pod-manifests directory
+  when: provision_initial_install
   ansible.builtin.file:
     path: "/var/lib/rancher/k3s/agent/pod-manifests"
     mode: "0700"
     state: directory
 
 - name: Make k3s config directory
+  when: provision_initial_install
   ansible.builtin.file:
     path: "/etc/rancher/k3s"
     mode: "0755"
     state: directory
 
-- name: Create registries file
-  ansible.builtin.template:
-    src: registries.j2
-    dest: "/etc/rancher/k3s/registries.yaml"
-    owner: root
-    group: root
-    mode: "0644"
-
 - name: Make kubelet config directory
+  when: provision_initial_install
   ansible.builtin.file:
     path: "/var/lib/rancher/k3s/agent/etc/kubelet.conf.d"
     mode: "0755"
     state: directory
 
-- name: Create kubelet config
-  ansible.builtin.template:
-    src: config_kubelet.j2
-    dest: '/var/lib/rancher/k3s/agent/etc/kubelet.conf.d/10-k3s-overrides.conf'
-    owner: root
-    group: root
-    mode: '644'
-
 - name: Sysctl configuration
+  when: provision_initial_install
   ansible.posix.sysctl:
     name: "{{ item.key }}"
     value: "{{ item.value }}"
@@ -57,3 +47,6 @@
 - name: Download k3s binary
   ansible.builtin.import_tasks:
     file: download.yaml
+  when:
+    - not ansible_check_mode
+    - provision_initial_install or provision_k3s_installed.stdout_lines[0].split()[2] != k3s_version

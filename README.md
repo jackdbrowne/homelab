@@ -74,17 +74,66 @@ cd ansible
 ansible-galaxy collection install -r collections/requirements.yaml
 ```
 
-> **Before running the playbooks:** `bootstrap.yaml` configures sudo and disables SSH password and root login, so verify key-based access first. `provisioning.yaml` can format configured disks, reboot hosts and restart K3s. Server provisioning runs one node at a time.
+### Existing cluster
+
+Run from a reviewed checkout with a current recovery plan. Review the pins, configuration changes and release notes first. A K3s restart or kube-vip replacement can briefly interrupt traffic.
 
 ```sh
-# On initially prepared hosts, if the SSH and sudo setup is needed:
-ansible-playbook bootstrap.yaml
-
-# Provision or update the cluster:
+ansible-playbook provisioning.yaml --check
 ansible-playbook provisioning.yaml
 ```
 
-Provisioning fetches a kubeconfig to `ansible/kubeconfig`; the K3s role may also merge a context into the control machine's kubeconfig. Treat both as credentials. `ansible/kubeconfig` is not currently ignored by Git, so do not commit it.
+The default run reconciles Helm, the Cilium CLI, the experimental Gateway API bundle, K3s (binary, systemd unit, server config, registries and kubelet settings) and the kube-vip static pod on participating servers. Use `--tags helm`, `--tags k3s`, `--tags cilium_cli` or `--tags gateway_api` to narrow both commands. The K3s tag includes kube-vip. Unsupported selections such as `--tags kube_vip` or `--tags charts` fail preflight. Use the normal inventory and narrow the target servers with `--limit`. For example, to preview a K3s upgrade on the second server alone, run the following from `ansible/`.
+
+```sh
+ansible-playbook provisioning.yaml --check --limit pve-k3s-02 --tags k3s
+```
+
+Existing servers use their local server token unless an explicit token is configured. The first server does not have to be selected. Before any writes, each K3s target must be within one minor of every running control plane, including excluded servers. The check uses the kubelet version bundled with K3s. Finish each minor rollout before starting the next. Agent nodes can be present but this playbook only upgrades servers.
+
+**Gateway API changes affect the entire cluster.** A limited run skips Gateway API unless you explicitly include `--tags gateway_api`. In that case the first selected server performs the cluster-wide operation once. Preflight rejects combinations of limits and tags that leave no operations selected.
+
+- Preflight checks cluster health through a selected server, including readiness of inventory nodes outside the limit. Version checks follow the selected tags. Only K3s runs check server state, data mounts, hostname and VIP configuration. Unknown versions, downgrades and skipped K3s minor versions stop the run. A Helm major upgrade requires `-e provision_allow_helm_major=true` when applying after review. Check mode can preview the upgrade without approval.
+- Check mode compares managed files and reports versions and planned K3s service state. It fetches the Gateway API manifest when selected and skips binary downloads and service changes. Review the version messages even when the recap shows zero changed files.
+- Provisioning completes one server at a time. For a changed kube-vip pod definition, Ansible waits for a new mirror pod UID, the pinned image, readiness and cluster health before restarting K3s. It saves the old UID in `/etc/rancher/k3s/.kube-vip-pending` so a retry enforces the same checks even when the manifest already matches. K3s restarts when its inputs change or its running version differs. The playbook checks API readiness, node Ready and EtcdIsVoter conditions, kube-vip pods, Cilium, CoreDNS and Longhorn volumes before proceeding. These checks do not verify application traffic, backups or etcd quorum independently.
+- On failure, inspect the affected server before retrying. There is no automatic rollback. Ansible records restart intent in `/etc/rancher/k3s/.restart-pending` before changing managed configuration. If interrupted, the next K3s run reloads systemd and restarts the service even if the files now match. A failure during verification may cause a second restart.
+
+Reruns leave host preparation, disk formatting, OS updates, reboots, Netplan, kubeconfigs and controller bootstrap alone. Argo CD reconciles the components it owns.
+
+To preview just the two networking pins in `roles/cilium/defaults/main.yaml`, run the following from `ansible/`.
+
+```sh
+ansible-playbook provisioning.yaml --check --tags cilium_cli,gateway_api
+```
+
+The CLI is checked and installed per server. Argo CD continues to manage the Cilium chart. The first selected server compares the release annotations on all Gateway API CRDs and admission policies in the experimental bundle. If a resource is missing or behind, Ansible previews the patches before host changes and reconciles the bundle once after the servers. It waits for CRD establishment and verifies the versions. It leaves resources removed from upstream in place. Review Gateway API compatibility and any required stored-version migrations before applying. Remove `--check` to apply the reviewed pins.
+
+### Fresh cluster only
+
+`bootstrap.yaml` configures sudo and disables SSH password and root login. Verify key access first. Review the disk mapping carefully because initial provisioning can format configured disks, upgrade the OS, reboot hosts and merge a context into the control machine's kubeconfig.
+
+```sh
+# Only if SSH and sudo setup is needed
+ansible-playbook bootstrap.yaml
+
+# Only for a fresh installation across the entire inventory
+ansible-playbook provisioning.yaml -e provision_bootstrap=true
+```
+
+A fresh bootstrap requires all servers to lack K3s state and previous bootstrap checkpoints. Check mode stops after preflight.
+
+#### Resume an interrupted bootstrap
+
+Inspect the failure and each server before retrying. Use the same Git commit, unchanged configuration and complete ordered inventory without tag filters. The first server must have a checkpoint. Preview the stages before applying.
+
+```sh
+ansible-playbook provisioning.yaml --check -e provision_bootstrap=true -e provision_resume=true
+ansible-playbook provisioning.yaml -e provision_bootstrap=true -e provision_resume=true
+```
+
+Each server records its progress in `/var/lib/homelab-bootstrap`. A `prepared` server skips host preparation and retries installation. On the first server this includes fetching and merging the kubeconfig again when local `kubectl` is available. A failed merge leaves the existing local config intact. A `started` server must pass a local API check and skips server provisioning. Hosts without a checkpoint or K3s state still run full preparation, including any configured disk formatting and reboots. If preparation itself failed, inspect the partial host changes before retrying.
+
+Once all servers have started, the playbook reapplies Gateway API and controller bootstrap, then removes checkpoints after handoff. If the root Argo CD Application already exists, investigate reconciliation there. Do not remove state to bypass these checks or use resume for node replacement or disaster recovery.
 
 `reset.yaml` is not a documented recovery procedure: it references a `k3s` role and `reset` task that are absent from this repository. Do not rely on it without first resolving that dependency and understanding its effects.
 
@@ -110,7 +159,7 @@ kustomize build kubernetes/networking/external-dns >/dev/null
 kustomize build --enable-helm kubernetes/networking/cilium >/dev/null
 ```
 
-From `ansible/`, `ansible-playbook provisioning.yaml --syntax-check` checks playbook syntax when the required collections and vault access are available. Rendering and syntax checks do not establish that a change will work on the live cluster.
+From `ansible/`, `ansible-playbook provisioning.yaml --syntax-check` checks playbook syntax when the required collections and vault access are available. Run `python3 tests/test_provisioning.py` for offline tests with simulated hosts. Rendering and syntax checks do not establish that a change will work on the live cluster.
 
 ## 🔐 Secrets and recovery
 

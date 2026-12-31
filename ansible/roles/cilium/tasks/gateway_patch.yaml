@@ -1,0 +1,10 @@
+---
+# Match the original installer's patch semantics. The HTTPRoute CRD is too
+# large for a last-applied annotation and the policies already have owners.
+- name: Reconcile the inspected Gateway API release without pruning
+  kubernetes.core.k8s:
+    kubeconfig: /etc/rancher/k3s/k3s.yaml
+    state: present
+    definition: "{{ gateway_bundle.content | from_yaml_all | select | list }}"
+    merge_type: merge
+  no_log: true

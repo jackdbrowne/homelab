@@ -1,33 +1,28 @@
 ---
 - name: Install packages
+  when: provision_initial_install
   ansible.builtin.apt:
     name: '{{ item }}'
-    autoremove: true
     update_cache: true
   loop:
     - python3-kubernetes
     - git
 
 - name: Add variables to environment file
+  when: provision_initial_install
   ansible.builtin.lineinfile:
     path: /etc/environment
     line: '{{ item.key }}={{ item.value }}'
     regexp: ^{{ item.key }}
   loop: "{{ lookup('ansible.builtin.dict', helm_default_environment | combine(helm_environment)) | sort(attribute='key') }}"
 
-- name: Initialize variables
-  ansible.builtin.shell: |
-    set -eo pipefail
-    source /etc/environment
-  args:
-    executable: /bin/bash
-  changed_when: false
-
 - name: Install helm
+  when: not ansible_check_mode
   ansible.builtin.import_tasks:
     file: install.yaml
 
 - name: Helm Cache
+  when: provision_initial_install
   notify: Start cache service
   block:
     - name: Create service file
@@ -47,4 +42,5 @@
         mode: '644'
 
 - name: Flush handlers
+  when: provision_initial_install
   ansible.builtin.meta: flush_handlers

@@ -1,0 +1,11 @@
+---
+- name: Read versions and channels for the exact resources in the target bundle
+  ansible.builtin.command:
+    cmd: >-
+      k3s kubectl get --request-timeout=30s --ignore-not-found -f -
+      -o=jsonpath='{range .items[*]}{.kind}{" "}{.metadata.name}{" "}{.metadata.annotations.gateway\.networking\.k8s\.io/bundle-version}{" "}{.metadata.annotations.gateway\.networking\.k8s\.io/channel}{"\n"}{end}'
+    stdin: "{{ gateway_bundle.content }}"
+  register: gateway_status
+  check_mode: false
+  changed_when: false
+  no_log: true

@@ -1,69 +1,249 @@
 ---
-- name: Check the whole inventory before changing any server
-  hosts: all
-  pre_tasks:
-    - name: Verify Ansible is version 2.15 or above. (If this fails you may need to update Ansible)
+- name: Check selected servers before changing any of them
+  hosts: server
+  become: true
+  any_errors_fatal: true
+  tasks:
+    - name: Determine the scope of this run
+      ansible.builtin.set_fact:
+        provision_initial_install: "{{ provision_bootstrap | default(false) | bool }}"
+        provision_resuming: "{{ provision_resume | default(false) | bool }}"
+        # A host limit must not implicitly apply cluster-wide changes.
+        provision_gateway: >-
+          {{ provision_bootstrap | default(false) | bool or ansible_limit is not defined or
+             'gateway_api' in ansible_run_tags }}
+        provision_binaries: "{{ selected | intersect(binary_tags) | difference(ansible_skip_tags) | length > 0 }}"
+      vars:
+        binary_tags: [helm, k3s, cilium_cli]
+        selected: "{{ binary_tags if ansible_run_tags | intersect(['all', 'tagged']) else ansible_run_tags }}"
+      tags: always
+
+    - name: Reject unsupported tags and empty upgrade selections
       ansible.builtin.assert:
         that:
-          - ansible_version.full is version('2.15', '>=')
-        msg: >
-          "Ansible is out of date. See here for more info: https://docs.technotim.com/posts/ansible-automation/"
-
-    - name: Verify all cluster nodes have unique hostnames
-      ansible.builtin.assert:
-        that: (cluster_hostnames | unique | length) == (cluster_hostnames | length)
-        msg: >-
-          k3s nodes must have unique hostnames. Found a duplicate in:
-          {{ cluster_hostnames | unique }}. Each node registers in the cluster
-          keyed by its hostname, so matching hostnames prevent nodes from joining.
+          - ansible_run_tags | difference(supported + ['all', 'tagged']) | length == 0
+          - ansible_skip_tags | difference(supported) | length == 0
+          - provision_binaries or (provision_gateway and 'gateway_api' in selected and 'gateway_api' not in ansible_skip_tags)
+        fail_msg: >-
+          Select helm, k3s, cilium_cli or gateway_api. The k3s tag includes kube-vip.
+          With --limit, explicitly select --tags gateway_api for cluster-wide changes.
+          Controller charts are bootstrap-only and managed by Argo CD afterwards.
       vars:
-        cluster_hostnames: >-
-          {{
-            groups['cluster']
-            | map('extract', hostvars, ['ansible_facts', 'hostname'])
-            | list
-          }}
+        supported: [helm, k3s, cilium_cli, gateway_api]
+        selected: "{{ supported if ansible_run_tags | intersect(['all', 'tagged']) else ansible_run_tags }}"
       run_once: true
+      tags: always
 
-- name: Node Provisioning
-  hosts: cluster
-  become: true
-  gather_facts: true
-  roles:
-    - cluster
-  tags: cluster
+    - name: Require a consistent mode on the selected servers
+      ansible.builtin.assert:
+        that:
+          - not provision_resuming or provision_initial_install
+          - ansible_play_hosts_all | map('extract', hostvars, 'provision_resuming') | unique | length == 1
+          - ansible_version.full is version('2.15', '>=')
+          - ansible_play_hosts_all | map('extract', hostvars, 'provision_initial_install') | unique | length == 1
+      run_once: true
+      tags: always
 
-- name: K3s Prerequisites
-  hosts: cluster
-  become: true
-  gather_facts: true
-  roles:
-    - k3s_prereq
-  tags: k3s
+    - name: Require a complete server-only inventory for initial installation
+      ansible.builtin.assert:
+        that:
+          - groups['agent'] | default([]) | length == 0
+          - ansible_play_hosts_all | sort == groups['server'] | sort
+          - ansible_run_tags | list == ['all']
+          - ansible_skip_tags | length == 0
+        fail_msg: Bootstrap requires every server, no agents and no tag filters.
+      when: provision_initial_install
+      tags: always
 
-- name: Helm Provisioning
+    - name: Require a supported architecture for binary installation
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.architecture in ['x86_64', 'aarch64'] or
+            (ansible_facts.architecture is search('arm') and ansible_facts.userspace_bits == '64')
+      when: provision_binaries
+      tags: always
+
+    - name: Match K3s hosts to their Kubernetes node names
+      ansible.builtin.assert:
+        that: ansible_facts.hostname == inventory_hostname
+      tags: k3s
+
+    - name: Check for existing server state
+      ansible.builtin.stat:
+        path: "{{ item }}"
+        get_checksum: false
+      loop:
+        - /etc/systemd/system/k3s.service
+        - /etc/rancher/k3s/k3s.yaml
+        - /var/lib/rancher/k3s/server
+      register: provision_state
+      tags: k3s
+
+    - name: Check bootstrap eligibility and recovery state on all servers
+      ansible.builtin.import_tasks: tasks/bootstrap_state.yaml
+      when: provision_initial_install
+      tags: always
+
+    - name: Require an existing installation on each selected K3s server
+      when: not provision_initial_install
+      ansible.builtin.assert:
+        that: provision_state.results | map(attribute='stat.exists') | unique | list == [true]
+        fail_msg: Inspect missing or existing K3s state. Use provision_bootstrap=true only on fresh hosts.
+      tags: k3s
+
+    - name: Check cluster health through a selected server
+      ansible.builtin.import_role:
+        name: k3s_server
+        tasks_from: health
+      when: not provision_initial_install
+      run_once: true
+      tags: always
+
+    - name: Validate selected upgrades before any writes
+      when: not provision_initial_install
+      block:
+        - ansible.builtin.import_role:
+            name: k3s_server
+            tasks_from: preflight
+          tags: k3s
+        - ansible.builtin.import_role:
+            name: k3s_prereq
+            tasks_from: preflight
+          tags: k3s
+        - ansible.builtin.import_role:
+            name: helm
+            tasks_from: preflight
+          tags: helm
+        - ansible.builtin.import_role:
+            name: cilium
+            tasks_from: cli_preflight
+          tags: cilium_cli
+        - ansible.builtin.import_role:
+            name: cilium
+            tasks_from: gateway_preflight
+          run_once: true
+          when: provision_gateway
+          tags: gateway_api
+
+    - name: Record successful preflight
+      ansible.builtin.set_fact:
+        provision_validated: true
+      tags: always
+
+- name: Provision one server at a time
   hosts: server
   become: true
-  gather_facts: true
-  roles:
-    - helm
-  tags: helm
-
-- name: K3s Server Provisioning
-  hosts: server
-  become: true
-  gather_facts: true
+  gather_facts: false
   serial: 1
+  any_errors_fatal: true
+  pre_tasks:
+    - name: Skip the rolling play when no server tasks are selected
+      ansible.builtin.meta: end_play
+      when: not provision_binaries
+      tags: always
+
+    - name: Stop after inventory checks for a fresh installation in check mode
+      ansible.builtin.meta: end_play
+      when: ansible_check_mode and provision_initial_install
+      tags: always
+
+    - name: Require successful preflight
+      ansible.builtin.assert:
+        that: provision_validated | default(false)
+      tags: [cluster, helm, k3s, cilium_cli]
+
+    - name: Recover the join token from the completed first server
+      ansible.builtin.import_role:
+        name: k3s_server
+        tasks_from: bootstrap_token
+      when: provision_initial_install and bootstrap_stage == 'started'
+      tags: k3s
+
+    - name: Leave completed servers alone on resume
+      ansible.builtin.meta: end_host
+      when: provision_initial_install and bootstrap_stage == 'started'
+      tags: always
+
+    - name: Prepare only untouched bootstrap hosts
+      when: provision_initial_install and bootstrap_stage == 'fresh'
+      tags: cluster
+      block:
+        - ansible.builtin.import_role:
+            name: cluster
+        - ansible.builtin.meta: flush_handlers
+        - ansible.builtin.import_tasks: tasks/bootstrap_checkpoint.yaml
+          vars:
+            completed_stage: prepared
+
   roles:
-    - k3s_server
-  tags: k3s
+    - role: helm
+      tags: helm
+    - role: k3s_prereq
+      tags: k3s
+    - role: k3s_server
+      tags: k3s
+  tasks:
+    - name: Reconcile the Cilium CLI on this server
+      ansible.builtin.import_role:
+        name: cilium
+        tasks_from: install
+      when:
+        - not ansible_check_mode
+        - provision_initial_install or cilium_cli_current != cilium_cli_version
+      tags: cilium_cli
+  post_tasks:
+    - name: Checkpoint this server after startup and tool installation
+      ansible.builtin.import_tasks: tasks/bootstrap_checkpoint.yaml
+      vars:
+        completed_stage: started
+      when: provision_initial_install
+      tags: always
+
+    - name: Require recovery before moving to the next server
+      ansible.builtin.import_role:
+        name: k3s_server
+        tasks_from: health
+      when: not provision_initial_install and not ansible_check_mode
+      tags: always
+
+- name: Reconcile Gateway API once after server provisioning
+  hosts: server
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+  tags: gateway_api
+  tasks:
+    - name: Skip cluster changes for implicit limited runs and previews
+      ansible.builtin.meta: end_play
+      when: not provision_gateway or ansible_check_mode
+
+    - name: Apply the reviewed experimental bundle
+      ansible.builtin.import_role:
+        name: cilium
+        tasks_from: gateway_apply
+      run_once: true
+      when:
+        - provision_validated
+        - provision_initial_install or gateway_update_needed
+
+    - name: Check cluster health after Gateway API reconciliation
+      ansible.builtin.import_role:
+        name: k3s_server
+        tasks_from: health
+      run_once: true
+      when: not provision_initial_install
 
 - name: Bootstrap controllers before handing reconciliation to Argo CD
   hosts: server
   become: true
-  gather_facts: true
+  gather_facts: false
+  any_errors_fatal: true
   tags: charts
   pre_tasks:
+    - name: Leave existing clusters to Argo CD
+      ansible.builtin.meta: end_play
+      when: ansible_check_mode or not provision_initial_install or not provision_validated
+
     - name: Install Prometheus Operator CRDs
       ansible.builtin.import_tasks: tasks/monitoring_crds.yaml
   roles:
@@ -71,3 +251,8 @@
     - coredns
     - sealed_secrets
     - argocd
+  post_tasks:
+    - name: Retire checkpoints after handoff to Argo CD
+      ansible.builtin.file:
+        path: "/var/lib/homelab-bootstrap"
+        state: absent

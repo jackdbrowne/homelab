@@ -1,0 +1,52 @@
+---
+- name: Check the API through the VIP
+  ansible.builtin.command: >-
+    k3s kubectl --server=https://{{ k3s_server_api_endpoint }}:{{ k3s_server_api_port }}
+    --request-timeout=10s get --raw=/readyz
+  register: provision_api
+  retries: 20
+  delay: 5
+  until: provision_api.rc == 0
+  changed_when: false
+  check_mode: false
+
+- name: Wait for all inventory servers to be Ready and etcd voters
+  ansible.builtin.command: >-
+    k3s kubectl wait --timeout=120s --for=condition={{ item }}
+    {{ groups['server'] | map('regex_replace', '^', 'node/') | join(' ') }}
+  loop: [Ready, EtcdIsVoter]
+  changed_when: false
+  check_mode: false
+
+- name: Wait for inventory agents to be Ready without requiring etcd membership
+  ansible.builtin.command: k3s kubectl wait --timeout=120s --for=condition=Ready node/{{ item }}
+  loop: "{{ groups['agent'] | default([]) }}"
+  changed_when: false
+  check_mode: false
+
+- name: Wait for all participating kube-vip pods
+  ansible.builtin.command: >-
+    k3s kubectl -n kube-system wait --timeout=120s --for=condition=Ready pod/kube-vip-{{ item }}
+  loop: "{{ groups['server'] }}"
+  when: hostvars[item].k3s_server_vip_enabled | default(false) | bool
+  changed_when: false
+  check_mode: false
+
+- name: Wait for Cilium and CoreDNS
+  ansible.builtin.command: k3s kubectl -n kube-system rollout status {{ item }} --timeout=180s
+  loop: [daemonset/cilium, deployment/coredns]
+  changed_when: false
+  check_mode: false
+
+- name: Wait for healthy attached or idle detached Longhorn volumes
+  ansible.builtin.command: >-
+    k3s kubectl --request-timeout=10s -n longhorn get volumes.longhorn.io
+    -o=jsonpath='{range .items[*]}{.status.state}={.status.robustness}{"\n"}{end}'
+  register: provision_volumes
+  until:
+    - provision_volumes.rc == 0
+    - provision_volumes.stdout_lines | difference(['attached=healthy', 'detached=unknown', 'detached=healthy']) | length == 0
+  retries: 12
+  delay: 10
+  changed_when: false
+  check_mode: false

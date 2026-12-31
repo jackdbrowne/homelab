@@ -1,6 +1,5 @@
 ---
 - name: Hardware Configuration
-  notify: Reboot
   block:
     - name: Configure services
       block:
@@ -58,14 +57,7 @@
           ansible.builtin.systemd_service:
             name: fstrim.timer
             state: started
-            daemon_reload: true
             enabled: true
-
-        - name: Discard unused blocks on mounted filesystem
-          ansible.builtin.command:
-            cmd: fstrim -vA
-          changed_when: cluster_command.stdout.find('trimmed') != -1
-          register: cluster_command
 
         - name: Mount additional volumes
           block:

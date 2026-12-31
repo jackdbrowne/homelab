@@ -1,0 +1,32 @@
+---
+- name: Recover the previous mirror pod UID even when the manifest already matches
+  ansible.builtin.slurp:
+    src: /etc/rancher/k3s/.kube-vip-pending
+  register: vip_saved
+
+- name: Require a new Ready mirror pod with the desired image before restarting K3s
+  ansible.builtin.command: >-
+    k3s kubectl --request-timeout=10s -n kube-system get pod kube-vip-{{ inventory_hostname }}
+    -o=jsonpath='{.metadata.uid}{" "}{.spec.containers[0].image}{" "}{.status.containerStatuses[0].ready}'
+  register: vip_observed
+  until:
+    - previous_uid | length > 0
+    - vip_observed.rc == 0
+    - vip_observed.stdout.split() | length == 3
+    - vip_observed.stdout.split()[0] != previous_uid
+    - vip_observed.stdout.split()[1] == desired_image
+    - vip_observed.stdout.split()[2] == 'true'
+  vars:
+    previous_uid: "{{ vip_saved.content | b64decode | trim }}"
+    desired_image: "{{ (lookup('template', 'kube-vip.pod.yaml.j2') | from_yaml).spec.containers[0].image }}"
+  retries: 36
+  delay: 5
+  changed_when: false
+
+- name: Require cluster recovery after kube-vip replacement
+  ansible.builtin.import_tasks: health.yaml
+
+- name: Clear the pending rollout after verifying the pod and cluster
+  ansible.builtin.file:
+    path: /etc/rancher/k3s/.kube-vip-pending
+    state: absent

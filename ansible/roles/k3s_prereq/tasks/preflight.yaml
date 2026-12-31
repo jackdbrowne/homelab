@@ -1,0 +1,33 @@
+---
+- name: Read installed K3s version
+  ansible.builtin.command: /usr/local/bin/k3s --version
+  register: provision_k3s_installed
+  changed_when: false
+  check_mode: false
+
+- name: Read running K3s version
+  ansible.builtin.command: >-
+    k3s kubectl --request-timeout=10s get node {{ inventory_hostname }} -o=jsonpath='{.status.nodeInfo.kubeletVersion}'
+  register: provision_k3s_running
+  changed_when: false
+  check_mode: false
+
+- name: Refuse unknown K3s versions, downgrades and skipped minor releases
+  ansible.builtin.assert:
+    that:
+      - item is match(version_pattern)
+      - k3s_version is match(version_pattern)
+      - current[0] == desired[0]
+      - current <= desired
+      - desired[1] - current[1] <= 1
+    success_msg: "K3s {{ item }} → {{ k3s_version }}"
+  vars:
+    version_pattern: '^v([0-9]+)\.([0-9]+)\.([0-9]+)\+k3s([0-9]+)$'
+    current: "{{ item | regex_findall(version_pattern) | first | map('int') | list }}"
+    desired: "{{ k3s_version | regex_findall(version_pattern) | first | map('int') | list }}"
+  loop:
+    - "{{ provision_k3s_installed.stdout_lines[0].split()[2] }}"
+    - "{{ provision_k3s_running.stdout }}"
+
+- name: Check the proposed rollout against excluded and selected servers
+  ansible.builtin.import_tasks: skew.yaml

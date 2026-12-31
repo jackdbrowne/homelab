@@ -1,0 +1,34 @@
+---
+- ansible.builtin.import_tasks: gateway_bundle.yaml
+- ansible.builtin.import_tasks: gateway_status.yaml
+
+- name: Reject an absent or unrecognised Gateway API installation
+  ansible.builtin.assert:
+    that: gateway_status.stdout is search('CustomResourceDefinition gateways\.gateway\.networking\.k8s\.io ')
+
+- name: Reject Gateway API channel changes, unknown versions and downgrades
+  ansible.builtin.assert:
+    that:
+      - fields | length == 4
+      - fields[3] == ('experimental' if fields[0] == 'CustomResourceDefinition' else 'standard')
+      - fields[2] is match('^v[0-9]+\.[0-9]+\.[0-9]+$')
+      - gateway_api_version[1:] is version(fields[2][1:], '>=', version_type='semver')
+    quiet: true
+  vars:
+    fields: "{{ item.split() }}"
+  loop: "{{ gateway_status.stdout_lines }}"
+
+- name: Plan an update for missing or older resources
+  ansible.builtin.set_fact:
+    gateway_update_needed: >-
+      {{ gateway_status.stdout_lines | length != gateway_resource_count | int or
+         gateway_status.stdout_lines | reject('search', ' ' ~ (gateway_api_version | regex_escape) ~ ' ') | list | length > 0 }}
+
+- name: Report Gateway API plan
+  ansible.builtin.debug:
+    msg: "Gateway API {{ gateway_api_version }} experimental, update needed = {{ gateway_update_needed }}"
+
+- name: Preview the same Kubernetes patches before changing any server
+  ansible.builtin.import_tasks: gateway_patch.yaml
+  when: gateway_update_needed
+  check_mode: true

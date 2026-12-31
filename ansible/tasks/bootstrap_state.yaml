@@ -1,0 +1,77 @@
+---
+# The checkpoint never contains join tokens, kubeconfigs or vault data.
+- name: Identify this bootstrap by commit and ordered inventory
+  ansible.builtin.set_fact:
+    bootstrap_id: "{{ [revision, groups['server'], inventory_hostname, ansible_host | default(inventory_hostname)] | to_json | hash('sha256') }}"
+  vars:
+    revision: "{{ lookup('pipe', 'git -C ' ~ (playbook_dir | quote) ~ ' rev-parse HEAD') }}"
+
+- name: Inspect the local bootstrap checkpoint
+  ansible.builtin.stat:
+    path: "/var/lib/homelab-bootstrap"
+  register: checkpoint
+
+- name: Require an explicit resume for a previous bootstrap
+  ansible.builtin.assert:
+    that:
+      - provision_resuming
+      - checkpoint.stat.isreg
+      - checkpoint.stat.uid == 0
+      - checkpoint.stat.mode == '0600'
+    fail_msg: Inspect the bootstrap checkpoint before resuming with provision_resume=true.
+  when: checkpoint.stat.exists
+
+- name: Read the local bootstrap checkpoint
+  ansible.builtin.slurp:
+    src: "/var/lib/homelab-bootstrap"
+  register: checkpoint_file
+  when: checkpoint.stat.exists
+
+- name: Determine the last completed stage
+  ansible.builtin.set_fact:
+    bootstrap_stage: "{{ saved.stage | default('fresh') }}"
+  vars:
+    saved: "{{ (checkpoint_file.content | b64decode | from_json) if checkpoint.stat.exists else {} }}"
+
+- name: Reject stale checkpoints and untracked installations
+  ansible.builtin.assert:
+    that:
+      - not checkpoint.stat.exists or (checkpoint_file.content | b64decode | from_json).id == bootstrap_id
+      - bootstrap_stage in ['fresh', 'prepared', 'started']
+      - bootstrap_stage != 'fresh' or not (provision_state.results | selectattr('stat.exists') | list)
+      - bootstrap_stage != 'started' or provision_state.results | rejectattr('stat.exists') | list | length == 0
+    fail_msg: Inspect missing or existing K3s state. Resume only the same checkout and inventory.
+
+- name: Require a checkpoint on the original first server when resuming
+  ansible.builtin.assert:
+    that: hostvars[groups['server'][0]].bootstrap_stage != 'fresh'
+    fail_msg: No bootstrap checkpoint found on the first server.
+  when: provision_resuming
+  run_once: true
+
+- name: Verify that completed servers still have a functioning local API
+  ansible.builtin.command: k3s kubectl --request-timeout=10s get --raw=/readyz
+  changed_when: false
+  check_mode: false
+  when: bootstrap_stage == 'started'
+
+- name: Guard the Argo CD handoff on resume
+  when: provision_resuming and inventory_hostname == groups['server'][0] and bootstrap_stage == 'started'
+  block:
+    - name: Check for the Application CRD
+      ansible.builtin.command: k3s kubectl get crd applications.argoproj.io --ignore-not-found -o name
+      register: application_crd
+      changed_when: false
+      check_mode: false
+
+    - name: Refuse to replay bootstrap after the root Application exists
+      ansible.builtin.command: k3s kubectl -n argocd get application.argoproj.io bootstrap --ignore-not-found -o name
+      register: root_application
+      failed_when: root_application.rc != 0 or root_application.stdout | length > 0
+      changed_when: false
+      check_mode: false
+      when: application_crd.stdout | length > 0
+
+- name: Report bootstrap stage
+  ansible.builtin.debug:
+    var: bootstrap_stage

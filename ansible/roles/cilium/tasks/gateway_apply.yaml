@@ -1,0 +1,19 @@
+---
+- ansible.builtin.import_tasks: gateway_bundle.yaml
+  when: provision_initial_install
+
+- ansible.builtin.import_tasks: gateway_patch.yaml
+
+- name: Wait for all Gateway API CRDs to be established
+  ansible.builtin.command: >-
+    k3s kubectl wait --timeout=180s --for=condition=Established
+    {{ gateway_crds | map('regex_replace', '^', 'crd/') | join(' ') }}
+  changed_when: false
+
+- ansible.builtin.import_tasks: gateway_status.yaml
+
+- name: Verify the release on all CRDs and admission policies
+  ansible.builtin.assert:
+    that:
+      - gateway_status.stdout_lines | length == gateway_resource_count | int
+      - gateway_status.stdout_lines | reject('search', ' ' ~ (gateway_api_version | regex_escape) ~ ' ') | list | length == 0
