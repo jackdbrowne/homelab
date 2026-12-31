@@ -18,7 +18,7 @@ spec:
         app.kubernetes.io/name: external-dns
         app.kubernetes.io/instance: external-dns-technitium
     spec:
-      serviceAccountName: external-dns-technitium
+      serviceAccountName: external-dns
       containers:
         - name: external-dns
           image: registry.k8s.io/external-dns/external-dns:v0.24.0
