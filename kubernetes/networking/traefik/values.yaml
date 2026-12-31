@@ -101,6 +101,8 @@ ports:
         enabled: true
 
 service:
+  annotations:
+    external-dns.kubernetes.io/hostname: traefik-gateway.internal.brwn.network
   additionalServices:
     public:
       spec:

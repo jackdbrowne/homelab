@@ -9,7 +9,7 @@ metadata:
   name: external-dns
 rules:
 - apiGroups: [""]
-  resources: ["namespaces"]
+  resources: ["namespaces", "services"]
   verbs: ["get","watch","list"]
 - apiGroups: ["gateway.networking.k8s.io"]
   resources: ["gateways", "httproutes", "tlsroutes", "tcproutes", "udproutes"]
