@@ -4,21 +4,6 @@
   become: true
   any_errors_fatal: true
   tasks:
-    - name: Reject unsupported tags and empty upgrade selections
-      ansible.builtin.assert:
-        that:
-          - ansible_run_tags | difference(supported + ['all', 'tagged']) | length == 0
-          - ansible_skip_tags | difference(supported) | length == 0
-          - selected | intersect(supported) | difference(ansible_skip_tags) | length > 0
-        fail_msg: >-
-          Select helm, k3s, cilium_cli or gateway_api. The k3s tag includes kube-vip.
-          Controller charts are bootstrap-only and managed by Argo CD afterwards.
-      vars:
-        supported: [helm, k3s, cilium_cli, gateway_api]
-        selected: "{{ supported if ansible_run_tags | intersect(['all', 'tagged']) else ansible_run_tags }}"
-      run_once: true
-      tags: always
-
     - name: Determine the scope of this run
       ansible.builtin.set_fact:
         provision_initial_install: "{{ provision_bootstrap | default(false) | bool }}"
@@ -31,6 +16,22 @@
       vars:
         binary_tags: [helm, k3s, cilium_cli]
         selected: "{{ binary_tags if ansible_run_tags | intersect(['all', 'tagged']) else ansible_run_tags }}"
+      tags: always
+
+    - name: Reject unsupported tags and empty upgrade selections
+      ansible.builtin.assert:
+        that:
+          - ansible_run_tags | difference(supported + ['all', 'tagged']) | length == 0
+          - ansible_skip_tags | difference(supported) | length == 0
+          - provision_binaries or (provision_gateway and 'gateway_api' in selected and 'gateway_api' not in ansible_skip_tags)
+        fail_msg: >-
+          Select helm, k3s, cilium_cli or gateway_api. The k3s tag includes kube-vip.
+          With --limit, explicitly select --tags gateway_api for cluster-wide changes.
+          Controller charts are bootstrap-only and managed by Argo CD afterwards.
+      vars:
+        supported: [helm, k3s, cilium_cli, gateway_api]
+        selected: "{{ supported if ansible_run_tags | intersect(['all', 'tagged']) else ansible_run_tags }}"
+      run_once: true
       tags: always
 
     - name: Require a consistent mode on the selected servers

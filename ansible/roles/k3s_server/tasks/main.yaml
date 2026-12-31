@@ -97,7 +97,7 @@
 
     - name: Wait for kube-vip before continuing with K3s
       ansible.builtin.import_tasks: vip_ready.yaml
-      when: not provision_initial_install and not ansible_check_mode and vip_replacing
+      when: not provision_initial_install and not ansible_check_mode and vip_pending.stat.exists
 
 - name: Remove the kube-vip static pod from non-participating servers
   when: provision_initial_install and not (k3s_server_vip_enabled | bool)

@@ -164,12 +164,51 @@ cluster:
             with self.subTest(tag=tag):
                 self.assertIn("Select helm", self.play("--tags", tag, fails=True))
 
+    def test_limited_run_rejects_empty_selection(self):
+        result = self.play("--limit", "second", "--skip-tags", "helm,k3s,cilium_cli", fails=True)
+        self.assertIn("explicitly select --tags gateway_api", result)
+        self.assertNotIn("HEALTH_first_second", result)
+
+    def test_bootstrap_retries_failed_kubeconfig_merge(self):
+        # Redirect every path and kubectl invocation into the disposable fixture.
+        self.write("provisioning.yaml", """
+- hosts: first
+  gather_facts: false
+  roles: [k3s_server]
+""")
+        self.write("server/k3s.yaml", "default\n")
+        self.write("client/config", "original\n")
+        self.write("kubectl", """#!/bin/sh
+if [ "$2" = view ]; then
+    if [ -f "$(dirname "$0")/fail" ]; then exit 1; fi
+    echo merged
+fi
+""")
+        (self.path / "kubectl").chmod(0o700)
+        task = (ROOT / "roles/k3s_server/tasks/kubeconfig.yaml").read_text()
+        task = task.replace("/etc/rancher/k3s", str(self.path / "server"))
+        task = task.replace("~/.kube", str(self.path / "client")).replace("$HOME/.kube", str(self.path / "client"))
+        task = task.replace("'kubectl'", f"'{self.path}/kubectl'").replace(" kubectl config ", f" {self.path}/kubectl config ")
+        task = task.replace(" | ansible.utils.ipwrap", "").replace("delegate_to: 127.0.0.1", "")
+        self.write("roles/k3s_server/tasks/main.yaml", task)
+        args = dict(kubeconfig=str(self.path / "client/config.new"), cluster_context="fixture",
+                    k3s_server_api_endpoint="127.0.0.1", k3s_server_api_port=6443)
+        self.write("fail", "")
+        result = self.play(fails=True, **args)
+        self.assertIn("Merge with any existing kubeconfig", result)
+        self.assertEqual((self.path / "client/config").read_text(), "original\n")
+        (self.path / "fail").unlink()
+        (self.path / "client/config.new").unlink()
+        self.play(provision_resume=True, **args)
+        self.assertEqual((self.path / "client/config.new").read_text(), "fixture\n")
+        self.assertEqual((self.path / "client/config").read_text(), "merged\n")
+
     def test_reject_skew_with_excluded_peer(self):
         result = self.play("--limit", "second", "--tags", "k3s", peer_version="v1.28.0+k3s1",
                            running="v1.29.0+k3s1", fails=True)
         self.assertIn("Finish the previous minor rollout", result)
 
-    def test_vip_config_replacement_requires_new_ready_pod(self):
+    def setup_vip_rollout(self):
         self.write("provisioning.yaml", """
 - hosts: first
   gather_facts: false
@@ -177,8 +216,11 @@ cluster:
 """)
         self.write("roles/k3s_server/tasks/main.yaml", """
 - import_tasks: vip_rollout.yaml
+- template:
+    src: kube-vip.pod.yaml.j2
+    dest: "{{ playbook_dir }}/vip.yaml"
 - import_tasks: vip_ready.yaml
-  when: vip_replacing
+  when: vip_pending.stat.exists
 """)
         pod = "spec: {containers: [{image: vip, args: [old]}]}\n"
         self.write("vip.yaml", pod)
@@ -188,10 +230,25 @@ cluster:
             content = (ROOT / path).read_text()
             content = content.replace("/var/lib/rancher/k3s/agent/pod-manifests", "{{ playbook_dir }}")
             content = content.replace("src: {{ playbook_dir }}/kube-vip.yaml", 'src: "{{ playbook_dir }}/vip.yaml"')
+            content = content.replace("/etc/rancher/k3s/.kube-vip-pending", str(self.path / "pending"))
             start = content.index("  ansible.builtin.command:")
             end = content.index("  register:", start)
             content = content[:start] + f'  ansible.builtin.command: "/bin/echo {response}"\n' + content[end:]
             self.write(path, content.replace("retries: 36", "retries: 1", 1).replace("delay: 5", "delay: 0"))
+
+    def test_interrupted_vip_rollout(self):
+        self.setup_vip_rollout()
+        self.play(observation="old vip true", fails=True)
+        self.assertEqual((self.path / "pending").read_text(), "old")
+        self.assertIn("new", (self.path / "vip.yaml").read_text())
+        self.play(observation="old vip true", fails=True)
+        self.assertTrue((self.path / "pending").exists())
+        self.assertIn("HEALTH_first_second", self.play(observation="new vip true"))
+        self.assertFalse((self.path / "pending").exists())
+        self.assertNotIn("HEALTH_first_second", self.play(observation="new vip true"))
+
+    def test_vip_config_replacement_requires_new_ready_pod(self):
+        self.setup_vip_rollout()
         for observation in ("old vip true", "new vip false", "new wrong true"):
             with self.subTest(observation=observation):
                 output = self.play(observation=observation, fails=True)

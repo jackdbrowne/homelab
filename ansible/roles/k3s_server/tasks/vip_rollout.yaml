@@ -7,7 +7,7 @@
 
 - name: Compare pod definitions independently of file permissions and YAML formatting
   ansible.builtin.set_fact:
-    vip_replacing: "{{ (vip_manifest.content | b64decode | from_yaml) != desired_pod }}"
+    vip_manifest_changed: "{{ (vip_manifest.content | b64decode | from_yaml) != desired_pod }}"
   vars:
     desired_pod: "{{ lookup('template', 'kube-vip.pod.yaml.j2') | from_yaml }}"
 
@@ -18,4 +18,16 @@
   register: vip_previous
   changed_when: false
   failed_when: vip_previous.rc != 0 or not vip_previous.stdout
-  when: vip_replacing and not ansible_check_mode
+  when: vip_manifest_changed and not ansible_check_mode
+
+- name: Persist the old UID before writing the new manifest
+  ansible.builtin.copy:
+    dest: /etc/rancher/k3s/.kube-vip-pending
+    content: "{{ vip_previous.stdout }}"
+    mode: "0600"
+  when: vip_manifest_changed and not ansible_check_mode
+
+- name: Check for an unfinished kube-vip rollout
+  ansible.builtin.stat:
+    path: /etc/rancher/k3s/.kube-vip-pending
+  register: vip_pending
