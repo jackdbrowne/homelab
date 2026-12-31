@@ -2,14 +2,14 @@
 
 The [official Wiki.js chart](https://github.com/requarks/wiki/tree/3.13.0/dev/chart)
 serves https://wiki.brwn.network through the internal Traefik Gateway. Argo CD
-waits for CloudNativePG, Wiki.js and the one-time `wiki-setup-v2` Job before
+waits for CloudNativePG, Wiki.js and the one-time `wiki-setup-v3` Job before
 creating the route. The Job uses the Wiki.js 3 API to configure proxy trust,
 OIDC and metrics. Wiki.js persists these settings in PostgreSQL.
 
 ## Sign-in and recovery
 
 Check that the Authentik worker applied the Wiki.js SSO blueprint and
-`wiki-setup-v2` completed. Sign out of Wiki.js and sign in through Authentik
+`wiki-setup-v3` completed. Sign out of Wiki.js and sign in through Authentik
 again. On an empty wiki, an administrator can create the home page. Readers
 see a 403 until it exists.
 
@@ -45,6 +45,14 @@ existing Authentik strategy by name and retains its generated callback UUID.
 Changes to the setup ConfigMap alone do not rerun the Job. When upgrading
 the chart, check the API against the new version. To rerun setup through
 GitOps, bump the Job name and the matching NetworkPolicy selector together.
+The setup script runs on a pinned Node.js image, independently of the Wiki.js
+chart. Node image updates require the same Job rename and selector update:
+completed Job pod templates are immutable. Renovate may propose an image update,
+but the PR check rejects an in-place template change until both are updated.
+Renaming the Job reruns setup and changes Wiki.js settings; check API
+compatibility and the local admin credentials before merging. The script must
+remain compatible with the pinned Node.js version, including `fetch` and
+`Headers.getSetCookie()`.
 
 ## Monitoring and backups
 

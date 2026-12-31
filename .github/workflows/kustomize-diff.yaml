@@ -34,6 +34,11 @@ jobs:
           python -m pip install PyYAML==6.0.2
           go install sigs.k8s.io/kustomize/kustomize/v5@v5.8.3
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Check Wiki.js setup Job updates
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MERGE_SHA: ${{ github.sha }}
+        run: python .github/scripts/check_wiki_setup_job.py "$BASE_SHA" "$MERGE_SHA"
       - name: Render diff
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
