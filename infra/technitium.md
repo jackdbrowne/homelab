@@ -1,6 +1,13 @@
-# Plan for managing the Technitium LXCs
+# Technitium on prebuilt NixOS LXCs
 
-Keep both LAN resolvers running through the Kubernetes rebuild. Adopt existing containers where possible and prove that a replacement can be built from Git and an encrypted DNS backup. Schedule any DNS cutover separately from the K3s outage. This is a plan only.
+Keep DNS available through the K3s outage. Schedule the OS migration separately. This PR records the two resolver identities and a template for testing. Provisioning, NixOS activation and DNS API changes are future work.
+
+| Layer | Owner | State |
+| --- | --- | --- |
+| Template, LXCs and Talos VMs | Existing [Proxmox root](proxmox/main.tf) using `bpg/proxmox` | Shared encrypted `proxmox/terraform.tfstate` |
+| OS, Technitium service, firewall, TLS renewal and backup timers | NixOS configuration and a pinned flake | Git plus persistent per-node data and independent backups |
+| Static DNS configuration | Future `infra/technitium` root using `ilijamt/technitium` | Encrypted `technitium/terraform.tfstate` with its own passphrase and lock |
+| Dynamic Kubernetes records and ownership TXT records | ExternalDNS | Technitium zones |
 
 | Node | Address | Dependency to preserve |
 | --- | --- | --- |
@@ -15,22 +22,28 @@ These identities come from the [exporter](../kubernetes/monitoring/prometheus/te
 - Back up each container and export [Technitium settings](https://github.com/TechnitiumSoftware/DnsServer/blob/master/APIDOCS.md#backup-settings) including zones, catalogs, cluster and authentication settings, web service settings, apps and filtering rules. Check separately for certificates, renewal jobs, TSIG and DNSSEC keys and volumes outside the backups. Encrypt and store copies off-host. Prove restoration on an isolated network without connecting a duplicate node to production.
 - Document how a recovery workstation can resolve Cloudflare, GitHub and package hosts if both resolvers are down. Test an independent resolver and Proxmox management access with verified TLS. Keep recovery credentials and backups accessible without Kubernetes or SSO.
 
-## 2. Declare the containers in OpenTofu
+## 2. Qualify the prebuilt template
 
-Add a separate `infra/technitium/` root after [R2 bootstrap](README.md#bootstrap-the-state-bucket). Use `technitium/terraform.tfstate`, native locking, a dedicated passphrase and the same encryption and independent backups as the VM root. A bucket-wide token can read all three remote objects. Keep DNS out of the Talos inventory and cluster teardown tasks.
+1. Use the [Hydra Proxmox LXC build](https://hydra.nixos.org/build/359313623) pinned by URL and SHA-256 in [versions.yaml](versions.yaml). Retain a verified copy for recovery. Use the published x86_64 archive directly. No custom image build or Mac-based Linux builder is required.
+2. In `infra/proxmox`, use [proxmox_download_file](https://github.com/bpg/terraform-provider-proxmox/blob/v0.127.0/docs/resources/download_file.md) with `vztmpl` storage and SHA-256 verification. Download once per distinct storage location. Use a versioned filename and retain the previous template. A pin update must never silently replace either resolver.
+3. Test an unprivileged [NixOS LXC](https://github.com/bpg/terraform-provider-proxmox/blob/v0.127.0/docs/resources/virtual_environment_container.md) on an isolated network with a spare ID, address and MAC. Verify the actual Proxmox version handles `nixos`, hostname, static networking, SSH key injection, console recovery and reboot before relying on remote activation. Stop if unattended access fails. Keep production addresses fenced from the test.
+4. Apply a pinned NixOS configuration on the guest using [remote rebuilds](https://wiki.nixos.org/wiki/Nixos-rebuild). Retain the Proxmox LXC module. Let Proxmox supply networking and hostname. Enable the [Technitium service](https://github.com/NixOS/nixpkgs/blob/master/nixos/modules/services/networking/technitium-dns-server.nix), verify service sandboxing and port 53, and restrict management access. Test TLS renewal on 53443, persistent data under `/var/lib/technitium-dns-server`, backups, upgrades and rollback. Supply secrets at runtime outside Git and the Nix store. NixOS generations do not restore DNS data.
 
-Pin `bpg/proxmox` and commit its lock file. Read a non-secret DNS inventory keyed by stable hostnames. Use one [proxmox_virtual_environment_container](https://github.com/bpg/terraform-provider-proxmox/blob/v0.127.0/docs/resources/virtual_environment_container.md) per entry with explicit placement, IDs, sizing, disks, networking, startup policy, SSH public keys and `prevent_destroy`. Use a least-privilege Proxmox identity and verified TLS. Extend `task check` and add separate DNS init, plan and interactive apply tasks.
+## 3. Adopt and migrate through the existing Proxmox root
 
-- **Existing LXCs** — Match observed settings first. Import by `<node_name>/<vm_id>` into the matching resource address. Reconcile provider defaults and creation-only fields until an ordinary plan shows zero changes. Stop on replacement, restart or disk changes. Back up the encrypted mapping before any later change.
-- **Fresh deployment** — Pin and verify a compatible OS template on the target storage. Provision an unprivileged LXC with a new ID, unique MAC and isolated test IP. Rehearse creation and recovery before reusing production addresses. Never start two machines with the same identity.
+Use [cluster.yaml](cluster.yaml) to key the two containers by hostname outside the Talos `nodes` map. Add reusable `modules/nixos-lxc` under `infra/proxmox` alongside `modules/talos-vm`. Use the existing provider pin, verified TLS, least-privilege credentials and state lock. Check IDs, MACs, addresses and capacity across all guests.
 
-## 3. Configure DNS and roll out one node at a time
+- **Adopt first.** Match each existing guest's actual OS and settings. Import by `<node_name>/<vm_id>` and require a no-change plan. Import preserves the installed OS. Back up the shared state before and after adoption.
+- **Protect both resolvers.** Use Proxmox protection and OpenTofu `prevent_destroy`. Never destroy the shared root. Review the complete plan and reject any DNS changes during Talos work or unrelated VM changes during DNS work.
+- **Replace one at a time.** Stage a new NixOS guest under a distinct resource address and temporary identity. Migrate the secondary first, then prove DNS and replication before scheduling the primary. Pause writers and take a final backup before primary cutover. Fence the previous guest and its automatic restart before moving any identity. Keep its disks available for rollback. Use in-place NixOS activation for routine upgrades.
 
-Use a dedicated, idempotent Ansible role and inventory group outside K3s provisioning for the pinned Technitium release, service, firewall, TLS renewal and API configuration. Keep credentials in 1Password or Ansible Vault and suppress sensitive output. Keep DHCP disabled. Gate restore and cluster membership changes behind explicit operator actions.
+## 4. Bootstrap and manage DNS
 
-For a new pair, recover or initialize the primary first, then join the secondary. Confirm [cluster synchronization and catalog membership](https://blog.technitium.com/2025/11/understanding-clustering-and-how-to.html) and verify every forward and reverse zone on both nodes. For a working pair, change the secondary first, check service and replication, then schedule primary work. Pause DNS writers during primary maintenance. Fence an old instance before assigning its identity to a replacement.
+Use an explicitly invoked NixOS oneshot service for [cluster operations](https://github.com/TechnitiumSoftware/DnsServer/blob/master/APIDOCS.md#initialize-and-join-cluster). Check membership first. For a working pair preserve the existing cluster identity and catalog. For a fresh pair establish trusted HTTPS, restore or initialize the primary, then join the secondary. Require approval before joining because it overwrites secondary settings. Never initialize or join on routine boot. Verify [catalog synchronization](https://blog.technitium.com/2025/11/understanding-clustering-and-how-to.html) and every forward and reverse zone.
 
-## 4. Verify and recover
+Once the primary API is healthy, qualify [ilijamt/technitium](https://github.com/ilijamt/terraform-provider-technitium/tree/v0.1.0) against the deployed server version. Extend backend-disabled checks when adding the API root. Export to private staging, remove secrets and exclude ExternalDNS and cluster-generated records. Import static records, zones, forwarding, filtering and TSIG policies incrementally. Review permissions and require a no-change plan before enabling writes. Keep DHCP disabled. Keep API tokens in 1Password and use distinct credentials for monitoring and updates.
+
+## 5. Verify and recover
 
 1. From the LAN test each server directly over UDP and TCP port 53. Match the [blackbox checks](../kubernetes/monitoring/prometheus/blackbox-values.yaml) for internal, public, reverse and blocked names. Verify HTTPS on 53443 with each server's name and check certificate renewal. Confirm clients can resolve with either node unavailable.
 2. Preserve the `brwn.network` zone, restricted TSIG updates and AXFR to `.11`, TXT owner `my-cluster` and upsert-only policy. Test a disposable record and replication, then remove it. Resume only one production writer. After Argo handoff verify the [read-only exporter and probes](../kubernetes/monitoring/prometheus/technitium-monitoring.md). The exporter relies on the primary, so monitor each resolver independently.

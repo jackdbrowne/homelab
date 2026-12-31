@@ -26,3 +26,15 @@ nodes:
     memory_mib: 12288
     system_disk_gib: 64
     longhorn_disk_gib: 192
+
+# Existing LAN identities to preserve. Keep the LXCs outside the Talos nodes map.
+# Confirm CT IDs, host placement and network reservations before provisioning.
+technitium:
+  pve-tdns-01:
+    role: primary
+    fqdn: pve-tdns-01.dns.brwn.network
+    management_ip: 192.168.10.11
+  pve-tdns-02:
+    role: secondary
+    fqdn: pve-tdns-02.dns.brwn.network
+    management_ip: 192.168.10.12

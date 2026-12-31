@@ -8,7 +8,9 @@ The R2 bootstrap manages one private state bucket. The Proxmox and Talos roots r
 | [proxmox](proxmox/) | [bpg/proxmox](https://github.com/bpg/terraform-provider-proxmox) | R2 `proxmox/terraform.tfstate` |
 | [talos](talos/) | [siderolabs/talos](https://github.com/siderolabs/terraform-provider-talos) | R2 `talos/terraform.tfstate` |
 
-The [Technitium LXC plan](technitium.md) describes a future independent root for LAN DNS.
+The [Technitium plan](technitium.md) puts the two DNS LXCs and the Talos VMs in the **same Proxmox root and state**. The root reads the resolver identities separately from the Talos nodes and the prebuilt NixOS template pin from [versions.yaml](versions.yaml). There are no download or container resources yet. Keep DNS running during Kubernetes rebuilds and never destroy the whole Proxmox root.
+
+NixOS will install and run Technitium. A future `infra/technitium` root will manage DNS configuration through its API once the primary is reachable.
 
 [cluster.yaml](cluster.yaml) describes the two proposed storage VMs. Their addresses are still in use by K3s. The third voter, API VIP, hypervisor placement, disk identifiers and NIC reservations must be decided before provisioning. The Pi currently runs qnetd. It is intentionally absent from the Talos inventory.
 
