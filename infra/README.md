@@ -1,4 +1,4 @@
-# OpenTofu for the Talos rebuild
+# Terragrunt and OpenTofu for the Talos rebuild
 
 Create one private bucket manually. The R2 root then imports it and stores its encrypted state in that same bucket. The Proxmox and Talos roots read the proposed inventory and have no managed resources or data sources yet. Ansible and Argo CD still manage the existing cluster. Merging this change runs no provisioning.
 
@@ -16,21 +16,29 @@ NixOS will install and run Technitium. A future `infra/technitium` root will man
 
 [versions.yaml](versions.yaml) records initial lab targets. The Talos provider pin is a [prerelease built with the 1.15 SDK](https://github.com/siderolabs/terraform-provider-talos/releases/tag/v0.13.0-beta.1). Verify installation, an unchanged repeat plan, upgrades and recovery in a disposable environment before relying on this combination.
 
+## Running the units
+
+Install the pinned [Terragrunt](../.terragrunt-version) and [OpenTofu](../.opentofu-version) versions on your PATH and Task v3 for the shortcuts. Run tasks from the repository root. Use Task or Terragrunt for all state operations. Running OpenTofu directly in a source directory bypasses backend generation and risks using local state.
+
+Each `terragrunt.hcl` includes [root.hcl](root.hcl). Terragrunt copies the inventory and unit files to its cache and [generates](https://docs.terragrunt.com/features/units/state-backend/) `backend.generated.tf` from [shared/backend.tf](shared/backend.tf). The shared file contains the S3 configuration, locking, encryption and variable declarations. Each unit supplies its stable key in `state.tf`. Moving a directory must preserve that key. Credentials and passphrases stay in the environment. Never commit generated files or edit the cache.
+
+Run `task infra:graph` to see the dependencies. Terragrunt orders multi-unit checks as R2 → Proxmox → Talos without reading other units' state. Single-unit tasks run only the named unit. Check service readiness separately. Use one unit and its own passphrase at a time for authenticated operations. Avoid stack-wide apply and destroy because [Terragrunt can add automatic approval](https://docs.terragrunt.com/reference/cli/commands/run/).
+
 ## Check a change
 
-Install the OpenTofu version in [../.opentofu-version](../.opentofu-version). From the repository root, run `task check` with Task v3 or use the same script directly.
+Run `task check` or use the same script directly.
 
 ```sh
 sh infra/check.sh
 ```
 
-The script checks formatting and runs `init -backend=false -lockfile=readonly` and `validate` in each root with temporary OpenTofu data directories. It needs registry access for provider downloads. No Cloudflare, Proxmox or Talos credentials are required. The PR workflow runs only these checks.
+The script checks Terragrunt and OpenTofu formatting. It discovers units with `terragrunt run --all` and runs `init -backend=false -input=false -lockfile=readonly` followed by `validate` in a temporary download directory with auto-init disabled. It needs registry access for provider downloads. No Cloudflare, Proxmox or Talos credentials are required. The PR workflow runs only these checks. When updating Terragrunt, update the Linux AMD64 checksum in the [workflow](../.github/workflows/opentofu-check.yaml) alongside the version pin.
 
 After intentionally changing a provider pin, refresh its committed lock file. For example, for the Talos root, run the following in a clean checkout without a configured backend.
 
 ```sh
-tofu -chdir=infra/talos init -backend=false -upgrade
-tofu -chdir=infra/talos providers lock -platform=darwin_arm64 -platform=linux_amd64
+terragrunt --working-dir infra/talos run --no-auto-init -- init -backend=false -input=false -upgrade
+terragrunt --working-dir infra/talos run --no-auto-init -- providers lock -platform=darwin_arm64 -platform=linux_amd64
 ```
 
 ## Bootstrap the state bucket
@@ -65,11 +73,11 @@ Back up the encrypted state object outside the bucket. Unset `CLOUDFLARE_API_TOK
 
 ### Subsequent use
 
-A new checkout only needs the applicable initialization tasks and matching credentials. Skip import when the bucket is already tracked. For a later intentional bucket change, review `task r2:plan` and then the fresh interactive plan from `task r2:apply`. The apply task checks for the imported resource in state first. Keep the bucket through cluster rebuilds. `prevent_destroy` guards against planned deletion while the resource stays in configuration. It cannot prevent deletion through Cloudflare.
+After a fresh checkout, switching to Terragrunt or removing a unit’s cache, rerun the applicable initialization task with matching credentials. The bucket, state keys and encryption settings are unchanged. Stop and investigate any unexpected state migration prompt. Skip import when the bucket is already tracked. For a later intentional bucket change, review `task r2:plan` and then the fresh interactive plan from `task r2:apply`. The apply task checks for the imported resource in state first. Keep the bucket through cluster rebuilds. `prevent_destroy` guards against planned deletion while the resource stays in configuration. It cannot prevent deletion through Cloudflare.
 
 ## Locking and recovery
 
-All three roots use the [OpenTofu S3 backend](https://opentofu.org/docs/language/settings/backends/s3/) with [R2 compatibility settings](https://developers.cloudflare.com/terraform/versioning-with-git/store-state-remotely/) and native lock files. Before commissioning, use a separate scratch bucket to test concurrent writers, lock release, encrypted state and recovery for each root. Each lock protects only its own state key. Serialize changes spanning multiple roots. Never reuse a production key for a scratch test. Save plans under `infra/_out/` or outside the checkout.
+All three roots use the [OpenTofu S3 backend](https://opentofu.org/docs/language/settings/backends/s3/) with [R2 compatibility settings](https://developers.cloudflare.com/terraform/versioning-with-git/store-state-remotely/) and native lock files. Before commissioning, use a separate scratch bucket to test concurrent writers, lock release, encrypted state and recovery for each root. Each lock protects only its own state key. Serialize changes spanning multiple roots. Never reuse a production key for a scratch test. Use absolute paths outside the checkout for saved plans because relative paths resolve inside the disposable cache.
 
 [R2 lacks S3 bucket versioning](https://developers.cloudflare.com/r2/api/s3/api/). Retain timestamped copies of the **encrypted objects** outside the bucket after import, after successful changes and before destructive operations. Record the root and Git revision. Keep old encryption keys while their snapshots exist. Test restore to a separate bucket, verify state lineage and serial, and compare with the actual machines before resuming work. If state unexpectedly disappears, stop and verify the account, bucket, key and workspace. Never apply an empty replacement state or break an active lock.
 

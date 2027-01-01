@@ -5,6 +5,7 @@ on:
     paths:
       - 'infra/**'
       - '.opentofu-version'
+      - '.terragrunt-version'
       - 'Taskfile.yml'
       - '.github/workflows/opentofu-check.yaml'
 
@@ -22,5 +23,17 @@ jobs:
         with:
           tofu_version_file: .opentofu-version
           tofu_wrapper: false
+      - name: Install pinned Terragrunt
+        shell: bash
+        run: |
+          version="$(cat .terragrunt-version)"
+          bin="$RUNNER_TEMP/terragrunt-bin"
+          mkdir -p "$bin"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/gruntwork-io/terragrunt/releases/download/v$version/terragrunt_linux_amd64" \
+            --output "$bin/terragrunt"
+          echo "333353b0cf5de257062f8794028f6dafe3c321782776b3ae8462954afa740bf7  $bin/terragrunt" | sha256sum --check
+          chmod +x "$bin/terragrunt"
+          echo "$bin" >> "$GITHUB_PATH"
       - name: Check formatting and validate without backend access
         run: sh infra/check.sh

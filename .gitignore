@@ -3,6 +3,8 @@
 
 # OpenTofu runtime files. Keep .terraform.lock.hcl under version control.
 .terraform/
+.terragrunt-cache/
+/infra/**/backend.generated.tf
 *.tfstate
 *.tfstate.*
 *.tflock

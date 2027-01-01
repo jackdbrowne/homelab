@@ -1,7 +1,7 @@
 terraform {
   backend "s3" {
     bucket = var.r2_bucket
-    key    = "talos/terraform.tfstate"
+    key    = local.state_key
     region = "auto"
 
     endpoints = {
@@ -52,8 +52,13 @@ variable "r2_account_id" {
 
 variable "r2_bucket" {
   type        = string
-  description = "Existing bucket managed independently of this root."
+  description = "Existing private R2 bucket for remote state."
   nullable    = false
+
+  validation {
+    condition     = can(regex("^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$", var.r2_bucket))
+    error_message = "Use 3 to 63 lowercase letters, numbers or hyphens, with no leading or trailing hyphen."
+  }
 }
 
 variable "state_passphrase" {
