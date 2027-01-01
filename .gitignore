@@ -1,2 +1,28 @@
 # Ignore Charts
 **/charts/*
+
+# OpenTofu runtime files. Keep .terraform.lock.hcl under version control.
+.terraform/
+.terragrunt-cache/
+/infra/**/backend.generated.tf
+*.tfstate
+*.tfstate.*
+*.tflock
+*.tfplan
+*.tfplan.*
+*.tfvars
+*.tfvars.json
+*.tfbackend
+.terraformrc
+terraform.rc
+crash.log
+crash.*.log
+
+# Local bootstrap credentials and generated machine configurations
+.env
+.env.*
+!.env.example
+/infra/_out/
+/infra/**/talosconfig
+/infra/**/kubeconfig
+/infra/**/secrets.yaml
