@@ -13,6 +13,7 @@ defaultSettings:
   nodeDrainPolicy: 'block-for-eviction'
   removeSnapshotsDuringFilesystemTrim: true
   replicaAutoBalance: 'least-effort'
+  storageOverProvisioningPercentage: '120'
 
 metrics:
   serviceMonitor:
