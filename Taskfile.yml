@@ -32,6 +32,16 @@ tasks:
     cmds:
       - sh scripts/infra/unit.sh r2 apply
 
+  cloudflare:init:
+    desc: Initialize Cloudflare state in the existing R2 bucket
+    cmds:
+      - sh scripts/infra/unit.sh cloudflare init
+
+  unifi:init:
+    desc: Initialize UniFi state in the existing R2 bucket
+    cmds:
+      - sh scripts/infra/unit.sh unifi init
+
   proxmox:init:
     desc: Initialize Proxmox state in the existing R2 bucket
     cmds:

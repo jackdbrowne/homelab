@@ -1,14 +1,23 @@
 # Terragrunt and OpenTofu for the Talos rebuild
 
-Create one private bucket manually. The R2 root then imports it and stores its encrypted state in that same bucket. The Proxmox and Talos units contain only provider and backend configuration, provider locks and dependency ordering. Ansible and Argo CD still manage the existing cluster. Merging this change runs no provisioning.
+Create one private bucket manually. The R2 root then imports it and stores its encrypted state in that same bucket. The Cloudflare, UniFi, Proxmox and Talos units contain only provider and backend configuration, provider locks and dependency ordering. Ansible and Argo CD still manage the existing cluster. Merging this change runs no provisioning.
 
 | Root | Provider | Encrypted state in the default workspace |
 | --- | --- | --- |
 | [r2](../../infra/r2/) | [cloudflare/cloudflare](https://github.com/cloudflare/terraform-provider-cloudflare/blob/v5.30.0/docs/resources/r2_bucket.md) | R2 `r2/terraform.tfstate` |
+| [cloudflare](../../infra/cloudflare/) | [cloudflare/cloudflare](https://github.com/cloudflare/terraform-provider-cloudflare/tree/v5.30.0) | R2 `cloudflare/terraform.tfstate` |
+| [unifi](../../infra/unifi/) | [ubiquiti-community/unifi](https://github.com/ubiquiti-community/terraform-provider-unifi/tree/v0.70.2) | R2 `unifi/terraform.tfstate` |
 | [proxmox](../../infra/proxmox/) | [bpg/proxmox](https://github.com/bpg/terraform-provider-proxmox) | R2 `proxmox/terraform.tfstate` |
 | [talos](../../infra/talos/) | [siderolabs/talos](https://github.com/siderolabs/terraform-provider-talos) | R2 `talos/terraform.tfstate` |
 
 ## Future provisioning
+
+The two network units currently expose only initialization tasks. Add provider credentials and adoption commands when the first resources are ready. Keep separate 1Password items for the Cloudflare account token, R2 administration and UniFi API key.
+
+- **Cloudflare** will cover the existing [tunnel](../../kubernetes/networking/cloudflared/README.md) and selected static records. Keep the connector and SealedSecret in Argo CD and dynamic records in ExternalDNS. Preserve wildcard routing, host-based SNI and TLS verification. Defer ingress management until the provider can preserve all three.
+- **UniFi** will cover confirmed DHCP reservations and cluster routes. Check the controller version, back it up and distinguish DHCP leases from guest static addresses. Keep the API VIP and Cilium address pool outside DHCP allocation. The current gateway lacks BGP support. Retain L2 announcements until a separate migration after a gateway upgrade.
+
+Inventory existing settings before adoption. Import each selected resource and require a no-change plan before allowing writes.
 
 Define guest and cluster inputs alongside the first resources that consume them. Proxmox will manage Talos VMs and Technitium LXCs in the same state. Follow the [DNS rollout guide](technitium.md) to keep the resolvers available during cluster work. NixOS will run the service and a future Technitium unit will manage DNS through its API.
 
@@ -22,7 +31,7 @@ Each unit's `terragrunt.hcl` includes [root.hcl](../../infra/root.hcl) and sets 
 
 Both [Task helpers](../../scripts/infra/) clear inherited `TF_VAR_state_key` before Terragrunt runs because [shell variables override inputs](https://docs.terragrunt.com/reference/hcl/attributes/inputs/). Avoid setting the state key in variable files or CLI flags. Keep credentials and passphrases in the environment. Never commit generated files or edit the cache.
 
-Run `task infra:graph` to see the dependencies. Terragrunt orders multi-unit checks as R2 → Proxmox → Talos without reading other units' state. Single-unit tasks run only the named unit. Check service readiness separately. Use one unit and its own passphrase at a time for authenticated operations. Avoid stack-wide apply and destroy because [Terragrunt can add automatic approval](https://docs.terragrunt.com/reference/cli/commands/run/).
+Run `task infra:graph` to see the dependencies. Terragrunt orders multi-unit checks as R2 → Cloudflare and R2 → UniFi → Proxmox → Talos without reading other units' state. The UniFi edge allows future reservations to precede VM creation. Single-unit tasks run only the named unit. Check service readiness separately. Use one unit and its own passphrase at a time for authenticated operations. Avoid stack-wide apply and destroy because [Terragrunt can add automatic approval](https://docs.terragrunt.com/reference/cli/commands/run/).
 
 ## Check a change
 
@@ -61,13 +70,15 @@ Install and authenticate 1Password CLI v2 (`op`) on the operator workstation. Us
 | `homelab-state` | `bucket` | Existing private bucket name |
 | `homelab-state` | `access_key_id`, `secret_access_key` | Bucket-scoped R2 S3 keys for all units |
 | `homelab-state` | `r2_passphrase` | R2 state and plans |
+| `homelab-state` | `cloudflare_passphrase` | Cloudflare state and plans |
+| `homelab-state` | `unifi_passphrase` | UniFi state and plans |
 | `homelab-state` | `proxmox_passphrase` | Proxmox state and plans |
 | `homelab-state` | `talos_passphrase` | Talos state and plans |
 | `homelab-r2-admin` | `token` | Cloudflare API token with Workers R2 Storage Write scoped to the target account |
 
 For existing state, use the original passphrase for each unit. For new state, generate distinct high-entropy passphrases of at least 16 characters. Keep independent recovery copies. Changing a field alone does not rotate the [OpenTofu encryption key](https://opentofu.org/docs/language/state/encryption/).
 
-The [Taskfile helper](../../scripts/infra/unit.sh) uses [`op run`](https://developer.1password.com/docs/cli/reference/commands/run/) to resolve references for one subprocess with output masking enabled. It sets the account, bucket, S3 credentials and `TF_VAR_state_passphrase` from the selected unit's field, overriding stale shell values. Only `r2:import`, `r2:plan` and `r2:apply` request the Cloudflare management token. No provider credentials for Proxmox or Talos are needed for initialization. Missing fields or authentication errors stop the task. Keep secrets out of command arguments, Git, shell tracing and CI.
+The [Taskfile helper](../../scripts/infra/unit.sh) uses [`op run`](https://developer.1password.com/docs/cli/reference/commands/run/) to resolve references for one subprocess with output masking enabled. It sets the account, bucket, S3 credentials and `TF_VAR_state_passphrase` from the selected unit's field, overriding stale shell values. Only `r2:import`, `r2:plan` and `r2:apply` request the Cloudflare management token. Initialization needs only the backend credentials and selected passphrase. Missing fields or authentication errors stop the task. Keep secrets out of command arguments, Git, shell tracing and CI.
 
 ### Adopt the bucket once
 
@@ -81,7 +92,7 @@ task r2:plan
 
 The [provider import](https://github.com/cloudflare/terraform-provider-cloudflare/blob/v5.30.0/docs/resources/r2_bucket.md#import) reads `<account_id>/<bucket_name>/default` and records `cloudflare_r2_bucket.state` in `r2/terraform.tfstate`. Import writes remote state and a temporary lock. It leaves the bucket settings unchanged. **Require a no-change plan.** Investigate any difference, including the actual location assigned by Cloudflare. Never approve bucket creation or replacement to reconcile a mismatch.
 
-Back up the encrypted state object outside the bucket. Run `task proxmox:init` and `task talos:init`. Each task selects its own passphrase automatically.
+Back up the encrypted state object outside the bucket. Run `task cloudflare:init`, `task unifi:init`, `task proxmox:init` and `task talos:init`. Each task selects its own passphrase automatically.
 
 ### Subsequent use
 
@@ -89,7 +100,7 @@ After a fresh checkout, switching to Terragrunt or removing a unit’s cache, re
 
 ## Locking and recovery
 
-All three roots use the [OpenTofu S3 backend](https://opentofu.org/docs/language/settings/backends/s3/) with [R2 compatibility settings](https://developers.cloudflare.com/terraform/versioning-with-git/store-state-remotely/) and native lock files. Before commissioning, use a separate scratch bucket to test concurrent writers, lock release, encrypted state and recovery for each root. Each lock protects only its own state key. Serialize changes spanning multiple roots. Never reuse a production key for a scratch test. Use absolute paths outside the checkout for saved plans because relative paths resolve inside the disposable cache.
+All five roots use the [OpenTofu S3 backend](https://opentofu.org/docs/language/settings/backends/s3/) with [R2 compatibility settings](https://developers.cloudflare.com/terraform/versioning-with-git/store-state-remotely/) and native lock files. Before commissioning, use a separate scratch bucket to test concurrent writers, lock release, encrypted state and recovery for each root. Each lock protects only its own state key. Serialize changes spanning multiple roots. Never reuse a production key for a scratch test. Use absolute paths outside the checkout for saved plans because relative paths resolve inside the disposable cache.
 
 [R2 lacks S3 bucket versioning](https://developers.cloudflare.com/r2/api/s3/api/). Retain timestamped copies of the **encrypted objects** outside the bucket after import, after successful changes and before destructive operations. Record the root and Git revision. Keep old encryption keys while their snapshots exist. Test restore to a separate bucket, verify state lineage and serial, and compare with the actual machines before resuming work. If state unexpectedly disappears, stop and verify the account, bucket, key and workspace. Never apply an empty replacement state or break an active lock.
 

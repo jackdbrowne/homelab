@@ -3,7 +3,7 @@ include "root" {
 }
 
 dependencies {
-  paths = ["../r2"]
+  paths = ["../unifi"]
 }
 
 inputs = {

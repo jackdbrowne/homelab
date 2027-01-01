@@ -8,12 +8,13 @@ vault=${HOMELAB_OP_VAULT:-Network}
 
 # Ignore credentials left over from other sessions, especially AWS temporary keys.
 unset AWS_SESSION_TOKEN AWS_SECURITY_TOKEN CLOUDFLARE_API_TOKEN
+unset UNIFI_API_KEY UNIFI_USERNAME UNIFI_PASSWORD
 # An inherited value would override the unit's state key.
 unset TF_VAR_state_key
 # A stack passphrase must never be used for a multi-unit run.
 unset TG_ALL OP_RUN_NO_MASKING
 case "$unit:$operation" in
-  r2:init|proxmox:init|talos:init) ;;
+  r2:init|cloudflare:init|unifi:init|proxmox:init|talos:init) ;;
   r2:import|r2:plan|r2:apply)
     export CLOUDFLARE_API_TOKEN="op://$vault/homelab-r2-admin/token"
     ;;
