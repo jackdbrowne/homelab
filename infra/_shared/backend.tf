@@ -1,7 +1,7 @@
 terraform {
   backend "s3" {
     bucket = var.r2_bucket
-    key    = local.state_key
+    key    = var.state_key
     region = "auto"
 
     endpoints = {
@@ -37,6 +37,12 @@ terraform {
       enforced = true
     }
   }
+}
+
+variable "state_key" {
+  type        = string
+  description = "Stable R2 object key supplied by this unit's terragrunt.hcl."
+  nullable    = false
 }
 
 variable "r2_account_id" {

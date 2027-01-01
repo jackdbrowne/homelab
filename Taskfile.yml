@@ -4,7 +4,7 @@ tasks:
   check:
     desc: Check all OpenTofu roots without initializing remote state
     cmds:
-      - sh infra/check.sh
+      - sh scripts/infra/check.sh
 
   infra:graph:
     desc: Show Terragrunt execution order as a dependency graph
@@ -14,30 +14,30 @@ tasks:
   r2:init:
     desc: Initialize the R2 root in the manually created bucket
     cmds:
-      - sh infra/unit.sh r2 init
+      - sh scripts/infra/unit.sh r2 init
 
   r2:import:
     desc: Adopt the existing bucket once after r2:init
     cmds:
-      - sh infra/unit.sh r2 import
+      - sh scripts/infra/unit.sh r2 import
 
   r2:plan:
     desc: Preview changes to the imported state bucket
     cmds:
-      - sh infra/unit.sh r2 plan
+      - sh scripts/infra/unit.sh r2 plan
 
   r2:apply:
     desc: Review a fresh plan and confirm changes to the imported bucket
     interactive: true
     cmds:
-      - sh infra/unit.sh r2 apply
+      - sh scripts/infra/unit.sh r2 apply
 
   proxmox:init:
     desc: Initialize Proxmox state in the existing R2 bucket
     cmds:
-      - sh infra/unit.sh proxmox init
+      - sh scripts/infra/unit.sh proxmox init
 
   talos:init:
     desc: Initialize Talos state in the existing R2 bucket
     cmds:
-      - sh infra/unit.sh talos init
+      - sh scripts/infra/unit.sh talos init

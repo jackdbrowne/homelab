@@ -4,23 +4,25 @@ Create one private bucket manually. The R2 root then imports it and stores its e
 
 | Root | Provider | Encrypted state in the default workspace |
 | --- | --- | --- |
-| [r2](r2/) | [cloudflare/cloudflare](https://github.com/cloudflare/terraform-provider-cloudflare/blob/v5.30.0/docs/resources/r2_bucket.md) | R2 `r2/terraform.tfstate` |
-| [proxmox](proxmox/) | [bpg/proxmox](https://github.com/bpg/terraform-provider-proxmox) | R2 `proxmox/terraform.tfstate` |
-| [talos](talos/) | [siderolabs/talos](https://github.com/siderolabs/terraform-provider-talos) | R2 `talos/terraform.tfstate` |
+| [r2](../../infra/r2/) | [cloudflare/cloudflare](https://github.com/cloudflare/terraform-provider-cloudflare/blob/v5.30.0/docs/resources/r2_bucket.md) | R2 `r2/terraform.tfstate` |
+| [proxmox](../../infra/proxmox/) | [bpg/proxmox](https://github.com/bpg/terraform-provider-proxmox) | R2 `proxmox/terraform.tfstate` |
+| [talos](../../infra/talos/) | [siderolabs/talos](https://github.com/siderolabs/terraform-provider-talos) | R2 `talos/terraform.tfstate` |
 
-The [Technitium plan](technitium.md) puts the two DNS LXCs and the Talos VMs in the **same Proxmox root and state**. The root reads the resolver identities separately from the Talos nodes and the prebuilt NixOS template pin from [versions.yaml](versions.yaml). There are no download or container resources yet. Keep DNS running during Kubernetes rebuilds and never destroy the whole Proxmox root.
+## Configuration ownership
 
-NixOS will install and run Technitium. A future `infra/technitium` root will manage DNS configuration through its API once the primary is reachable.
+[Shared node identities](../../infra/_shared/talos-nodes.hcl) contain the hostname, platform and management IP. Only Proxmox and Talos read them, through the typed `talos_nodes` input. The two proposed storage VMs still use K3s addresses. Decide the third voter, API VIP, host placement, disk identities and NIC reservations before provisioning. The Pi runs qnetd and remains outside this inventory.
 
-[cluster.yaml](cluster.yaml) describes the two proposed storage VMs. Their addresses are still in use by K3s. The third voter, API VIP, hypervisor placement, disk identifiers and NIC reservations must be decided before provisioning. The Pi currently runs qnetd. It is intentionally absent from the Talos inventory.
-
-[versions.yaml](versions.yaml) records initial lab targets. The Talos provider pin is a [prerelease built with the 1.15 SDK](https://github.com/siderolabs/terraform-provider-talos/releases/tag/v0.13.0-beta.1). Verify installation, an unchanged repeat plan, upgrades and recovery in a disposable environment before relying on this combination.
+- [Proxmox VM sizing](../../infra/proxmox/talos.tf) applies to virtual nodes only. Use hostname overrides for guests with different requirements.
+- [Technitium guests](../../infra/proxmox/technitium.tf) have their own map and prebuilt NixOS template pin in the **same Proxmox root and state**. No template download or guest resources exist yet. Follow the [DNS rollout guide](technitium.md) to keep both resolvers independent of Kubernetes. NixOS will run the service. A future `infra/technitium` unit will manage its API configuration.
+- [Talos cluster settings](../../infra/talos/cluster.tf) define roles and networking. Keep each machine's settings keyed by the shared hostname. [Version pins](../../infra/talos/versions.tf) separate the configuration contract, OS and Kubernetes targets. Test installation, an unchanged repeat plan, upgrades and recovery with the [prerelease Talos provider](https://github.com/siderolabs/terraform-provider-talos/releases/tag/v0.13.0-beta.1) in a disposable environment.
 
 ## Running the units
 
-Install the pinned [Terragrunt](../.terragrunt-version) and [OpenTofu](../.opentofu-version) versions on your PATH and Task v3 for the shortcuts. Run tasks from the repository root. Use Task for authenticated operations so it selects the correct 1Password fields for each unit. Running OpenTofu directly in a source directory bypasses backend generation and risks using local state.
+Install the pinned [Terragrunt](../../.terragrunt-version) and [OpenTofu](../../.opentofu-version) versions on your PATH and Task v3 for the shortcuts. Run tasks from the repository root. Use Task for authenticated operations so it selects the correct 1Password fields for each unit. Running OpenTofu directly in a source directory bypasses backend generation and risks using local state.
 
-Each `terragrunt.hcl` includes [root.hcl](root.hcl). Terragrunt copies the inventory and unit files to its cache and [generates](https://docs.terragrunt.com/features/units/state-backend/) `backend.generated.tf` from [shared/backend.tf](shared/backend.tf). The shared file contains the S3 configuration, locking, encryption and variable declarations. Each unit supplies its stable key in `state.tf`. Moving a directory must preserve that key. Credentials and passphrases stay in the environment. Never commit generated files or edit the cache.
+Each unit's `terragrunt.hcl` includes [root.hcl](../../infra/root.hcl) and sets an explicit `inputs.state_key`. Terragrunt [generates](https://docs.terragrunt.com/features/units/state-backend/) `backend.generated.tf` in the cache from [the shared backend](../../infra/_shared/backend.tf). The S3 backend uses `var.state_key`. Keep the keys in the table above stable across directory moves. Keep `_shared/` free of `terragrunt.hcl` and `terragrunt.stack.hcl` so only deployable units are discovered.
+
+Both [Task helpers](../../scripts/infra/) clear inherited `TF_VAR_state_key` and `TF_VAR_talos_nodes` before Terragrunt runs because [shell variables override inputs](https://docs.terragrunt.com/reference/hcl/attributes/inputs/). Avoid setting these inputs in variable files or CLI flags. Keep credentials and passphrases in the environment. Never commit generated files or edit the cache.
 
 Run `task infra:graph` to see the dependencies. Terragrunt orders multi-unit checks as R2 → Proxmox → Talos without reading other units' state. Single-unit tasks run only the named unit. Check service readiness separately. Use one unit and its own passphrase at a time for authenticated operations. Avoid stack-wide apply and destroy because [Terragrunt can add automatic approval](https://docs.terragrunt.com/reference/cli/commands/run/).
 
@@ -29,10 +31,12 @@ Run `task infra:graph` to see the dependencies. Terragrunt orders multi-unit che
 Run `task check` or use the same script directly.
 
 ```sh
-sh infra/check.sh
+sh scripts/infra/check.sh
 ```
 
-The script tests each unit’s secret references with a stub CLI and checks Terragrunt and OpenTofu formatting. It discovers units with `terragrunt run --all` and runs `init -backend=false -input=false -lockfile=readonly` followed by `validate` in a temporary download directory with auto-init disabled. It needs registry access for provider downloads. Neither `task check` nor `task infra:graph` needs 1Password or infrastructure credentials. The PR workflow runs only these checks. When updating Terragrunt, update the Linux AMD64 checksum in the [workflow](../.github/workflows/opentofu-check.yaml) alongside the version pin.
+The script checks Terragrunt and OpenTofu formatting. It discovers units with `terragrunt run --all` and runs `init -backend=false -input=false -lockfile=readonly` followed by `validate` in a temporary download directory with auto-init disabled. It needs registry access for provider downloads. Neither `task check` nor `task infra:graph` needs 1Password or infrastructure credentials. The PR workflow runs only these checks. When updating Terragrunt, update the Linux AMD64 checksum in the [workflow](../../.github/workflows/opentofu-check.yaml) alongside the version pin.
+
+When changing the helpers or backend, use disposable credentials with local test endpoints to check the import guard, missing fields, state paths and locks. Set a stale `TF_VAR_state_key` and verify each task still uses its declared path. Backend-disabled validation does not test remote state selection.
 
 After intentionally changing a provider pin, refresh its committed lock file. For example, for the Talos root, run the following in a clean checkout without a configured backend.
 
@@ -45,7 +49,7 @@ terragrunt --working-dir infra/talos run --no-auto-init -- providers lock -platf
 
 **Operator procedure for a future deployment.** Skip this section for PR checks. Run these tasks from a trusted checkout in the default workspace. The bucket must exist before any backend can initialize.
 
-1. Enable R2 and manually create a dedicated private bucket in Cloudflare, for example `homelab-opentofu-state`. Match [bucket.tf](r2/bucket.tf) with the default jurisdiction, Western Europe location preference and Standard storage. Keep public access disabled. Avoid expiration rules on state objects.
+1. Enable R2 and manually create a dedicated private bucket in Cloudflare, for example `homelab-opentofu-state`. Match [bucket.tf](../../infra/r2/bucket.tf) with the default jurisdiction, Western Europe location preference and Standard storage. Keep public access disabled. Avoid expiration rules on state objects.
 2. Create an [R2 Object Read & Write token](https://developers.cloudflare.com/r2/api/tokens/) scoped to this bucket. Its S3 keys allow listing, reading, writing and deleting objects, including releasing locks. The keys can access every root's objects. Keep them separate from the provider's Cloudflare API token and from DNS, tunnel and backup credentials.
 3. Set up 1Password as described below. Run the adoption tasks only after the bucket and credentials exist.
 
@@ -65,7 +69,7 @@ Install and authenticate 1Password CLI v2 (`op`) on the operator workstation. Us
 
 For existing state, use the original passphrase for each unit. For new state, generate distinct high-entropy passphrases of at least 16 characters. Keep independent recovery copies. Changing a field alone does not rotate the [OpenTofu encryption key](https://opentofu.org/docs/language/state/encryption/).
 
-The [Taskfile helper](unit.sh) uses [`op run`](https://developer.1password.com/docs/cli/reference/commands/run/) to resolve references for one subprocess with output masking enabled. It sets the account, bucket, S3 credentials and `TF_VAR_state_passphrase` from the selected unit's field, overriding stale shell values. Only `r2:import`, `r2:plan` and `r2:apply` request the Cloudflare management token. No provider credentials for Proxmox or Talos are needed for initialization. Missing fields or authentication errors stop the task. Keep secrets out of command arguments, Git, shell tracing and CI.
+The [Taskfile helper](../../scripts/infra/unit.sh) uses [`op run`](https://developer.1password.com/docs/cli/reference/commands/run/) to resolve references for one subprocess with output masking enabled. It sets the account, bucket, S3 credentials and `TF_VAR_state_passphrase` from the selected unit's field, overriding stale shell values. Only `r2:import`, `r2:plan` and `r2:apply` request the Cloudflare management token. No provider credentials for Proxmox or Talos are needed for initialization. Missing fields or authentication errors stop the task. Keep secrets out of command arguments, Git, shell tracing and CI.
 
 ### Adopt the bucket once
 

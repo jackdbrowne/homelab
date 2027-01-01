@@ -1,12 +1,15 @@
 #!/bin/sh
 # Select 1Password references before running a single Taskfile operation.
 set -eu
+cd "$(dirname "$0")/../.."
 unit=$1
 operation=$2
 vault=${HOMELAB_OP_VAULT:-Network}
 
 # Ignore credentials left over from other sessions, especially AWS temporary keys.
 unset AWS_SESSION_TOKEN AWS_SECURITY_TOKEN CLOUDFLARE_API_TOKEN
+# Inherited TF_VAR values take precedence over the unit's Terragrunt inputs.
+unset TF_VAR_state_key TF_VAR_talos_nodes
 # A stack passphrase must never be used for a multi-unit run.
 unset TG_ALL OP_RUN_NO_MASKING
 case "$unit:$operation" in

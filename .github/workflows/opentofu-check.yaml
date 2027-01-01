@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'infra/**'
+      - 'scripts/infra/**'
       - '.opentofu-version'
       - '.terragrunt-version'
       - 'Taskfile.yml'
@@ -36,4 +37,4 @@ jobs:
           chmod +x "$bin/terragrunt"
           echo "$bin" >> "$GITHUB_PATH"
       - name: Check formatting and validate without backend access
-        run: sh infra/check.sh
+        run: sh scripts/infra/check.sh
