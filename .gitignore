@@ -5,7 +5,6 @@
 .terraform/
 .terragrunt-cache/
 /infra/**/backend.generated.tf
-/infra/**/talos-nodes.generated.tf
 *.tfstate
 *.tfstate.*
 *.tflock

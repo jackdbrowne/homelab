@@ -8,8 +8,8 @@ vault=${HOMELAB_OP_VAULT:-Network}
 
 # Ignore credentials left over from other sessions, especially AWS temporary keys.
 unset AWS_SESSION_TOKEN AWS_SECURITY_TOKEN CLOUDFLARE_API_TOKEN
-# Inherited TF_VAR values take precedence over the unit's Terragrunt inputs.
-unset TF_VAR_state_key TF_VAR_talos_nodes
+# An inherited value would override the unit's state key.
+unset TF_VAR_state_key
 # A stack passphrase must never be used for a multi-unit run.
 unset TG_ALL OP_RUN_NO_MASKING
 case "$unit:$operation" in

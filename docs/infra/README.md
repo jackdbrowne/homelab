@@ -1,6 +1,6 @@
 # Terragrunt and OpenTofu for the Talos rebuild
 
-Create one private bucket manually. The R2 root then imports it and stores its encrypted state in that same bucket. The Proxmox and Talos roots read the proposed inventory and have no managed resources or data sources yet. Ansible and Argo CD still manage the existing cluster. Merging this change runs no provisioning.
+Create one private bucket manually. The R2 root then imports it and stores its encrypted state in that same bucket. The Proxmox and Talos units contain only provider and backend configuration, provider locks and dependency ordering. Ansible and Argo CD still manage the existing cluster. Merging this change runs no provisioning.
 
 | Root | Provider | Encrypted state in the default workspace |
 | --- | --- | --- |
@@ -8,15 +8,11 @@ Create one private bucket manually. The R2 root then imports it and stores its e
 | [proxmox](../../infra/proxmox/) | [bpg/proxmox](https://github.com/bpg/terraform-provider-proxmox) | R2 `proxmox/terraform.tfstate` |
 | [talos](../../infra/talos/) | [siderolabs/talos](https://github.com/siderolabs/terraform-provider-talos) | R2 `talos/terraform.tfstate` |
 
-## Configuration ownership
+## Future provisioning
 
-Only Proxmox and Talos include [the shared node inventory](../../infra/_shared/talos-nodes.hcl). Edit `inputs.talos_nodes` there to change hostnames, platforms or management IPs. Edit [the OpenTofu variable declaration](../../infra/_shared/talos-nodes.tf) when the schema changes. The include generates `talos-nodes.generated.tf` in each consumer’s cache. R2 and the future Technitium API unit need only the root include.
+Define guest and cluster inputs alongside the first resources that consume them. Proxmox will manage Talos VMs and Technitium LXCs in the same state. Follow the [DNS rollout guide](technitium.md) to keep the resolvers available during cluster work. NixOS will run the service and a future Technitium unit will manage DNS through its API.
 
-The two proposed storage VMs still use K3s addresses. Decide the third voter, API VIP, host placement, disk identities and NIC reservations before provisioning. The Pi runs qnetd and remains outside this inventory.
-
-- [Proxmox VM sizing](../../infra/proxmox/talos.tf) applies to virtual nodes only. Use hostname overrides for guests with different requirements.
-- [Technitium guests](../../infra/proxmox/technitium.tf) have their own map and prebuilt NixOS template pin in the **same Proxmox root and state**. No template download or guest resources exist yet. Follow the [DNS rollout guide](technitium.md) to keep both resolvers independent of Kubernetes. NixOS will run the service. A future `infra/technitium` unit will manage its API configuration.
-- [Talos cluster settings](../../infra/talos/cluster.tf) define roles and networking. Keep each machine's settings keyed by the shared hostname. [Version pins](../../infra/talos/versions.tf) separate the configuration contract, OS and Kubernetes targets. Test installation, an unchanged repeat plan, upgrades and recovery with the [prerelease Talos provider](https://github.com/siderolabs/terraform-provider-talos/releases/tag/v0.13.0-beta.1) in a disposable environment.
+Confirm host placement, disk identities, NIC reservations, the API VIP and the third voter before provisioning. The Pi runs qnetd. Fence the retiring K3s guests before reusing their addresses. Test installation, repeat plans, upgrades and recovery with the [prerelease Talos provider](https://github.com/siderolabs/terraform-provider-talos/releases/tag/v0.13.0-beta.1) in a disposable environment.
 
 ## Running the units
 
@@ -24,7 +20,7 @@ Install the pinned [Terragrunt](../../.terragrunt-version) and [OpenTofu](../../
 
 Each unit's `terragrunt.hcl` includes [root.hcl](../../infra/root.hcl) and sets an explicit `inputs.state_key`. Terragrunt [generates](https://docs.terragrunt.com/features/units/state-backend/) `backend.generated.tf` in the cache from [the shared backend](../../infra/_shared/backend.tf). The S3 backend uses `var.state_key`. Keep the keys in the table above stable across directory moves. Keep `_shared/` free of `terragrunt.hcl` and `terragrunt.stack.hcl` so only deployable units are discovered.
 
-Both [Task helpers](../../scripts/infra/) clear inherited `TF_VAR_state_key` and `TF_VAR_talos_nodes` before Terragrunt runs because [shell variables override inputs](https://docs.terragrunt.com/reference/hcl/attributes/inputs/). Avoid setting these inputs in variable files or CLI flags. Keep credentials and passphrases in the environment. Never commit generated files or edit the cache.
+Both [Task helpers](../../scripts/infra/) clear inherited `TF_VAR_state_key` before Terragrunt runs because [shell variables override inputs](https://docs.terragrunt.com/reference/hcl/attributes/inputs/). Avoid setting the state key in variable files or CLI flags. Keep credentials and passphrases in the environment. Never commit generated files or edit the cache.
 
 Run `task infra:graph` to see the dependencies. Terragrunt orders multi-unit checks as R2 → Proxmox → Talos without reading other units' state. Single-unit tasks run only the named unit. Check service readiness separately. Use one unit and its own passphrase at a time for authenticated operations. Avoid stack-wide apply and destroy because [Terragrunt can add automatic approval](https://docs.terragrunt.com/reference/cli/commands/run/).
 
