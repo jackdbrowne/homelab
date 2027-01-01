@@ -10,7 +10,9 @@ Create one private bucket manually. The R2 root then imports it and stores its e
 
 ## Configuration ownership
 
-[Shared node identities](../../infra/_shared/talos-nodes.hcl) contain the hostname, platform and management IP. Only Proxmox and Talos read them, through the typed `talos_nodes` input. The two proposed storage VMs still use K3s addresses. Decide the third voter, API VIP, host placement, disk identities and NIC reservations before provisioning. The Pi runs qnetd and remains outside this inventory.
+Only Proxmox and Talos include [the shared node inventory](../../infra/_shared/talos-nodes.hcl). Edit `inputs.talos_nodes` there to change hostnames, platforms or management IPs. Edit [the OpenTofu variable declaration](../../infra/_shared/talos-nodes.tf) when the schema changes. The include generates `talos-nodes.generated.tf` in each consumer’s cache. R2 and the future Technitium API unit need only the root include.
+
+The two proposed storage VMs still use K3s addresses. Decide the third voter, API VIP, host placement, disk identities and NIC reservations before provisioning. The Pi runs qnetd and remains outside this inventory.
 
 - [Proxmox VM sizing](../../infra/proxmox/talos.tf) applies to virtual nodes only. Use hostname overrides for guests with different requirements.
 - [Technitium guests](../../infra/proxmox/technitium.tf) have their own map and prebuilt NixOS template pin in the **same Proxmox root and state**. No template download or guest resources exist yet. Follow the [DNS rollout guide](technitium.md) to keep both resolvers independent of Kubernetes. NixOS will run the service. A future `infra/technitium` unit will manage its API configuration.
