@@ -41,7 +41,7 @@ The manifests are the source of truth for addresses, hostnames, versions and com
 
 ## 📁 Repository map
 
-[Terragrunt and OpenTofu foundations](infra/README.md) for the planned Talos rebuild live in `infra/`. Create the private R2 bucket manually once, then adopt it with `task r2:import` after initializing its remote backend.
+[Terragrunt and OpenTofu foundations](infra/README.md) for the planned Talos rebuild live in `infra/`. Create the private R2 bucket manually once, [configure the 1Password CLI](infra/README.md#1password-setup), then run `task r2:init`, `task r2:import` and `task r2:plan`.
 
 ```text
 ansible/

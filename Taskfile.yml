@@ -13,46 +13,31 @@ tasks:
 
   r2:init:
     desc: Initialize the R2 root in the manually created bucket
-    requires:
-      vars: &backend_vars [TF_VAR_r2_account_id, TF_VAR_r2_bucket, TF_VAR_state_passphrase, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY]
     cmds:
-      - terragrunt --working-dir infra/r2 run --no-auto-init -- init -input=false -lockfile=readonly
+      - sh infra/unit.sh r2 init
 
   r2:import:
     desc: Adopt the existing bucket once after r2:init
-    requires:
-      vars: &bucket_vars [TF_VAR_r2_account_id, TF_VAR_r2_bucket, TF_VAR_state_passphrase, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, CLOUDFLARE_API_TOKEN]
     cmds:
-      - terragrunt --working-dir infra/r2 run --no-auto-init -- import -input=false cloudflare_r2_bucket.state "$TF_VAR_r2_account_id/$TF_VAR_r2_bucket/default"
+      - sh infra/unit.sh r2 import
 
   r2:plan:
     desc: Preview changes to the imported state bucket
-    requires:
-      vars: *bucket_vars
     cmds:
-      - terragrunt --working-dir infra/r2 run --no-auto-init -- plan -input=false
+      - sh infra/unit.sh r2 plan
 
   r2:apply:
     desc: Review a fresh plan and confirm changes to the imported bucket
     interactive: true
-    requires:
-      vars: *bucket_vars
-    preconditions:
-      - sh: terragrunt --working-dir infra/r2 run --no-auto-init --tf-forward-stdout -- state list cloudflare_r2_bucket.state | grep -Fxq cloudflare_r2_bucket.state
-        msg: Cannot confirm bucket ownership in state. Check the backend and credentials. For first adoption run task r2:import.
     cmds:
-      - terragrunt --working-dir infra/r2 run --no-auto-init -- apply
+      - sh infra/unit.sh r2 apply
 
   proxmox:init:
     desc: Initialize Proxmox state in the existing R2 bucket
-    requires:
-      vars: *backend_vars
     cmds:
-      - terragrunt --working-dir infra/proxmox run --no-auto-init -- init -input=false -lockfile=readonly
+      - sh infra/unit.sh proxmox init
 
   talos:init:
     desc: Initialize Talos state in the existing R2 bucket
-    requires:
-      vars: *backend_vars
     cmds:
-      - terragrunt --working-dir infra/talos run --no-auto-init -- init -input=false -lockfile=readonly
+      - sh infra/unit.sh talos init

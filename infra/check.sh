@@ -2,6 +2,8 @@
 set -eu
 cd "$(dirname "$0")"
 
+sh test-credentials.sh
+
 # Do not reuse an operator's initialized backend or write to its cache.
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT

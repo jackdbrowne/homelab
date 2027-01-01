@@ -18,7 +18,7 @@ NixOS will install and run Technitium. A future `infra/technitium` root will man
 
 ## Running the units
 
-Install the pinned [Terragrunt](../.terragrunt-version) and [OpenTofu](../.opentofu-version) versions on your PATH and Task v3 for the shortcuts. Run tasks from the repository root. Use Task or Terragrunt for all state operations. Running OpenTofu directly in a source directory bypasses backend generation and risks using local state.
+Install the pinned [Terragrunt](../.terragrunt-version) and [OpenTofu](../.opentofu-version) versions on your PATH and Task v3 for the shortcuts. Run tasks from the repository root. Use Task for authenticated operations so it selects the correct 1Password fields for each unit. Running OpenTofu directly in a source directory bypasses backend generation and risks using local state.
 
 Each `terragrunt.hcl` includes [root.hcl](root.hcl). Terragrunt copies the inventory and unit files to its cache and [generates](https://docs.terragrunt.com/features/units/state-backend/) `backend.generated.tf` from [shared/backend.tf](shared/backend.tf). The shared file contains the S3 configuration, locking, encryption and variable declarations. Each unit supplies its stable key in `state.tf`. Moving a directory must preserve that key. Credentials and passphrases stay in the environment. Never commit generated files or edit the cache.
 
@@ -32,7 +32,7 @@ Run `task check` or use the same script directly.
 sh infra/check.sh
 ```
 
-The script checks Terragrunt and OpenTofu formatting. It discovers units with `terragrunt run --all` and runs `init -backend=false -input=false -lockfile=readonly` followed by `validate` in a temporary download directory with auto-init disabled. It needs registry access for provider downloads. No Cloudflare, Proxmox or Talos credentials are required. The PR workflow runs only these checks. When updating Terragrunt, update the Linux AMD64 checksum in the [workflow](../.github/workflows/opentofu-check.yaml) alongside the version pin.
+The script tests each unit’s secret references with a stub CLI and checks Terragrunt and OpenTofu formatting. It discovers units with `terragrunt run --all` and runs `init -backend=false -input=false -lockfile=readonly` followed by `validate` in a temporary download directory with auto-init disabled. It needs registry access for provider downloads. Neither `task check` nor `task infra:graph` needs 1Password or infrastructure credentials. The PR workflow runs only these checks. When updating Terragrunt, update the Linux AMD64 checksum in the [workflow](../.github/workflows/opentofu-check.yaml) alongside the version pin.
 
 After intentionally changing a provider pin, refresh its committed lock file. For example, for the Talos root, run the following in a clean checkout without a configured backend.
 
@@ -47,19 +47,29 @@ terragrunt --working-dir infra/talos run --no-auto-init -- providers lock -platf
 
 1. Enable R2 and manually create a dedicated private bucket in Cloudflare, for example `homelab-opentofu-state`. Match [bucket.tf](r2/bucket.tf) with the default jurisdiction, Western Europe location preference and Standard storage. Keep public access disabled. Avoid expiration rules on state objects.
 2. Create an [R2 Object Read & Write token](https://developers.cloudflare.com/r2/api/tokens/) scoped to this bucket. Its S3 keys allow listing, reading, writing and deleting objects, including releasing locks. The keys can access every root's objects. Keep them separate from the provider's Cloudflare API token and from DNS, tunnel and backup credentials.
-3. Inject the variables below from 1Password. Keep secrets out of command arguments, shell tracing, Git and CI. Use a distinct stable passphrase per root and keep independent recovery copies. [OpenTofu encryption](https://opentofu.org/docs/language/state/encryption/) enforces AES-GCM for state and saved plans.
+3. Set up 1Password as described below. Run the adoption tasks only after the bucket and credentials exist.
 
-| Environment variable | Used by |
-| --- | --- |
-| `TF_VAR_r2_account_id` | All roots. Use the same 32 lowercase hexadecimal digits throughout. |
-| `TF_VAR_r2_bucket` | All roots. The exact name of the existing private bucket. |
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | All backends, including `infra/r2`. Use the bucket-scoped R2 S3 key pair. |
-| `TF_VAR_state_passphrase` | Every operator command, including initialization. Load the selected root's high-entropy passphrase of at least 16 characters. |
-| `CLOUDFLARE_API_TOKEN` | R2 provider only, for import, plan and later bucket changes. Scope Workers R2 Storage Write to the target account. |
+### 1Password setup
+
+Install and authenticate 1Password CLI v2 (`op`) on the operator workstation. Use the `Network` vault by default or set `HOMELAB_OP_VAULT` to a different vault name or ID. Create two items with the following field labels. Store credentials and passphrases in concealed fields.
+
+| Item | Field | Purpose |
+| --- | --- | --- |
+| `homelab-state` | `account_id` | Cloudflare account ID, 32 lowercase hexadecimal digits |
+| `homelab-state` | `bucket` | Existing private bucket name |
+| `homelab-state` | `access_key_id`, `secret_access_key` | Bucket-scoped R2 S3 keys for all units |
+| `homelab-state` | `r2_passphrase` | R2 state and plans |
+| `homelab-state` | `proxmox_passphrase` | Proxmox state and plans |
+| `homelab-state` | `talos_passphrase` | Talos state and plans |
+| `homelab-r2-admin` | `token` | Cloudflare API token with Workers R2 Storage Write scoped to the target account |
+
+For existing state, use the original passphrase for each unit. For new state, generate distinct high-entropy passphrases of at least 16 characters. Keep independent recovery copies. Changing a field alone does not rotate the [OpenTofu encryption key](https://opentofu.org/docs/language/state/encryption/).
+
+The [Taskfile helper](unit.sh) uses [`op run`](https://developer.1password.com/docs/cli/reference/commands/run/) to resolve references for one subprocess with output masking enabled. It sets the account, bucket, S3 credentials and `TF_VAR_state_passphrase` from the selected unit's field, overriding stale shell values. Only `r2:import`, `r2:plan` and `r2:apply` request the Cloudflare management token. No provider credentials for Proxmox or Talos are needed for initialization. Missing fields or authentication errors stop the task. Keep secrets out of command arguments, Git, shell tracing and CI.
 
 ### Adopt the bucket once
 
-Load the **R2** passphrase and credentials. Run each command separately and stop on error.
+Confirm the account and bucket in 1Password because the CLI can mask both in output. Run each command separately and stop on error.
 
 ```sh
 task r2:init
@@ -69,7 +79,7 @@ task r2:plan
 
 The [provider import](https://github.com/cloudflare/terraform-provider-cloudflare/blob/v5.30.0/docs/resources/r2_bucket.md#import) reads `<account_id>/<bucket_name>/default` and records `cloudflare_r2_bucket.state` in `r2/terraform.tfstate`. Import writes remote state and a temporary lock. It leaves the bucket settings unchanged. **Require a no-change plan.** Investigate any difference, including the actual location assigned by Cloudflare. Never approve bucket creation or replacement to reconcile a mismatch.
 
-Back up the encrypted state object outside the bucket. Unset `CLOUDFLARE_API_TOKEN`. Keep the account ID, bucket and S3 pair loaded. Switch to the **Proxmox** passphrase for `task proxmox:init`, then the **Talos** passphrase for `task talos:init`.
+Back up the encrypted state object outside the bucket. Run `task proxmox:init` and `task talos:init`. Each task selects its own passphrase automatically.
 
 ### Subsequent use
 
